@@ -1670,22 +1670,31 @@ echo  [1] Read-only check (no changes, may show false errors on a mounted volume
 echo  [2] Online scan  /scan   (NTFS only, accurate, no dismount)  RECOMMENDED
 echo  [3] Check and repair errors  /f
 echo  [4] Deep scan  /r   (repair + surface scan for bad sectors, slow)
+echo  [5] Online scan + spot fix  /scan /spotfix   (NTFS only, quick targeted repair)
+echo  [6] Fast online scan  /scan /perf   (NTFS only, uses more resources)
+echo  [7] Force dismount and repair  /x   (use when volume is busy)
+echo  [8] Scan + queue offline fixes  /scan /forceofflinefix   (NTFS only)
 echo  [0] Back
 
 set "MODE_ARGS="
+set "NTFS_ONLY="
 call :PROMPT
 if "!choice!"=="0" goto CHKDSK_MENU
 if "!choice!"=="1" goto MODE_RUN
-if "!choice!"=="2" (set "MODE_ARGS=/scan" & goto MODE_RUN)
-if "!choice!"=="3" (set "MODE_ARGS=/f"    & goto MODE_RUN)
-if "!choice!"=="4" (set "MODE_ARGS=/r"    & goto MODE_RUN)
+if "!choice!"=="2" (set "MODE_ARGS=/scan"                  & set "NTFS_ONLY=1" & goto MODE_RUN)
+if "!choice!"=="3" (set "MODE_ARGS=/f"                                         & goto MODE_RUN)
+if "!choice!"=="4" (set "MODE_ARGS=/r"                                         & goto MODE_RUN)
+if "!choice!"=="5" (set "MODE_ARGS=/scan /spotfix"         & set "NTFS_ONLY=1" & goto MODE_RUN)
+if "!choice!"=="6" (set "MODE_ARGS=/scan /perf"            & set "NTFS_ONLY=1" & goto MODE_RUN)
+if "!choice!"=="7" (set "MODE_ARGS=/x"                                         & goto MODE_RUN)
+if "!choice!"=="8" (set "MODE_ARGS=/scan /forceofflinefix" & set "NTFS_ONLY=1" & goto MODE_RUN)
 
-call :INVALID "(0-4)" & goto CHOOSE_MODE
+call :INVALID "(0-8)" & goto CHOOSE_MODE
 
 :MODE_RUN
 if /i "%VOL_TARGET%"=="ALL" goto MODE_RUN_ALL
-if "%MODE_ARGS%"=="/scan" if /i not "%VOL_FS%"=="NTFS" (
-    echo /scan supports NTFS only - falling back to read-only check
+if defined NTFS_ONLY if /i not "%VOL_FS%"=="NTFS" (
+    echo %MODE_ARGS% supports NTFS only - falling back to read-only check
     set "MODE_ARGS="
 )
 call :RUN_CHKDSK "%VOL_TARGET%" %MODE_ARGS%
@@ -2383,14 +2392,16 @@ if /i "%R_FS%"=="RAW" (
     echo Skipping %R_TARGET% - no recognizable file system
     exit /b 0
 )
-if "%R_ARGS%"=="/scan" if /i not "%R_FS%"=="NTFS" set "R_ARGS="
+if defined NTFS_ONLY if /i not "%R_FS%"=="NTFS" set "R_ARGS="
 call :RUN_CHKDSK "%R_TARGET%" %R_ARGS%
 exit /b
 
 :RUN_CHKDSK
+set "RC_TARGET=%~1"
+shift
 echo.
-echo chkdsk %~1 %~2
-chkdsk "%~1" %~2
+echo chkdsk %RC_TARGET% %1 %2
+chkdsk "%RC_TARGET%" %1 %2
 set "RC=%errorlevel%"
 if "%RC%"=="0" echo Result: no errors found
 if "%RC%"=="1" echo Result: errors were found and fixed

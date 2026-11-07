@@ -27,7 +27,6 @@ try {
         if ($c -eq '0') { '0|0'; return }
 
         if ($c -notmatch '^([A-Za-z]):?\\?$') {
-            [Console]::Error.WriteLine("Invalid drive letter: $c")
             return
         }
 
