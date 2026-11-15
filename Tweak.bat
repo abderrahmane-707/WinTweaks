@@ -169,11 +169,7 @@ call :LOG & goto PERFORMANCE_MENU
 
 :BOOT_APPLY
 call :PATH_DIR "Performance" "BootTweaks"
-
 echo.
-echo Enabling hibernation
-powercfg /hibernate on >> "%LOG_FILE%" 2>&1
-
 echo Importing boot-up tweaks registry settings
 reg import "Files\Performance\BootTweaks.reg" >> "%LOG_FILE%" 2>&1
 
