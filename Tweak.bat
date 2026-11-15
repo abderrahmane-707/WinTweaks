@@ -1787,7 +1787,7 @@ if "!choice!"=="0" goto %SM_BACK%
 call :INVALID "(0-2)" & goto SUB_MENU
 
 :CHOICE
-choice /C YN /N /M "%~1 [Y/n]: "
+choice /C YN /N /M "%~1 [Y/N]: "
 exit /b
 
 :CONFIRM
