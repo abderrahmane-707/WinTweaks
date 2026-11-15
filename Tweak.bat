@@ -1079,7 +1079,7 @@ echo                          [1] File Extensions                               
 echo.
 echo                          [3] Recent Files                                     [4] Launch Location
 echo.
-echo                                                         [0] Back
+echo                          [5] 3D Objects                                       [0] Back
 echo.
 echo                        ---------------------------------------------------------------------------
 call :PROMPT
@@ -1115,9 +1115,17 @@ if "!choice!"=="4" (
     set "SM_BACK=FILE_EXPLORER_MENU"
     goto SUB_MENU
 )
+if "!choice!"=="5" (
+    set "SM_APPLY=3D_HIDE"
+    set "SM_REVERT=3D_SHOW"
+    set "SM_APPLY_LABEL=Hide 3D Objects folder"
+    set "SM_REVERT_LABEL=Show 3D Objects folder"
+    set "SM_BACK=FILE_EXPLORER_MENU"
+    goto SUB_MENU
+)
 if "!choice!"=="0" goto CUSTOMIZATION_MENU
 
-call :INVALID "(0-4)" & goto FILE_EXPLORER_MENU
+call :INVALID "(0-5)" & goto FILE_EXPLORER_MENU
 
 :EXTENSIONS_SHOW
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v HideFileExt /t REG_DWORD /d 0 /f >nul 2>&1
@@ -1153,6 +1161,16 @@ call :GO & goto FILE_EXPLORER_MENU
 
 :EXPLORER_OPEN_QUICK_ACCESS
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v LaunchTo /t REG_DWORD /d 2 /f >nul 2>&1
+call :GO & goto FILE_EXPLORER_MENU
+
+:3D_HIDE
+reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\FolderDescriptions\{31C0DD25-9439-4F12-BF41-7FF4EDA38722}\PropertyBag" /v ThisPCPolicy /t REG_SZ /d Hide /f >nul 2>&1
+reg add "HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Explorer\FolderDescriptions\{31C0DD25-9439-4F12-BF41-7FF4EDA38722}\PropertyBag" /v ThisPCPolicy /t REG_SZ /d Hide /f >nul 2>&1
+call :GO & goto FILE_EXPLORER_MENU
+
+:3D_SHOW
+reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\FolderDescriptions\{31C0DD25-9439-4F12-BF41-7FF4EDA38722}\PropertyBag" /v ThisPCPolicy /t REG_SZ /d Show /f >nul 2>&1
+reg add "HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Explorer\FolderDescriptions\{31C0DD25-9439-4F12-BF41-7FF4EDA38722}\PropertyBag" /v ThisPCPolicy /t REG_SZ /d Show /f >nul 2>&1
 call :GO & goto FILE_EXPLORER_MENU
 
 :THEME_DARK
