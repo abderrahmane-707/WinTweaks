@@ -143,7 +143,12 @@ call :LOG & goto SERVICES_MENU
 
 :EXPORT_SERVICES
 call :CREATE_FILE "Performance" "ServiceStartupStatus.log"
-if errorlevel 1 goto SERVICES_MENU
+if errorlevel 1 (
+    echo.
+    echo The operation was cancelled
+    pause
+    goto SERVICES_MENU
+)
 
 echo.
 echo Exporting service startup status
@@ -334,7 +339,12 @@ call :INVALID "(0-6)" & goto PRIVACY_SECURITY_MENU
 :TELEMETRY_DISABLE
 call :PATH_DIR "Security" "DisableTelemetry"
 call :CREATE_FILE "Security" "HostsOriginal"
-if errorlevel 1 goto PRIVACY_SECURITY_MENU
+if errorlevel 1 (
+    echo.
+    echo The operation was cancelled
+    pause
+    goto PRIVACY_SECURITY_MENU
+)
 
 set "HOSTS_PATH=%SYSTEMROOT%\System32\drivers\etc\hosts"
 
@@ -857,7 +867,12 @@ call :GO & goto DNS_MENU
 
 :WIFI_PASSWORDS
 call :CREATE_FILE "Network" "Wi-Fi_Passwords.log"
-if errorlevel 1 goto NETWORK_MENU
+if errorlevel 1 (
+    echo.
+    echo The operation was cancelled
+    pause
+    goto NETWORK_MENU
+)
 
 cls
 call :RUN_PS1 "Network\WifiPassword.ps1" "%TARGET_FILE%"
