@@ -11,8 +11,6 @@ sumatrapdf.install|Sumatra PDF
 notepadplusplus.install|Notepad++
 vscode.install|VS Code
 git.install|Git
-autohotkey.install|AutoHotkey
-freedownloadmanager|FDM
 qbittorrent|qbittorrent
 vcredist140|VC++ 2015-2022
 virtualbox|VirtualBox
