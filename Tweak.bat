@@ -2168,6 +2168,7 @@ exit /b 0
 :WHERE_CHOCO
 where choco >nul 2>&1 && exit /b 0
 
+cls
 call :CHOICE "choco not found in PATH. Do you want to install the Chocolatey package manager?"
 if errorlevel 2 exit /b 1
 
