@@ -11,7 +11,7 @@ if errorlevel 1 (
 )
 
 :: Go to script's directory
-cd /d "%~dp0"
+pushd "%~dp0" || (echo [ERROR] Cannot access the script folder & pause & exit /b 1)
 
 :MAIN_MENU
 cls
@@ -40,7 +40,7 @@ if "!choice!"=="5" goto CUSTOMIZATION_MENU
 if "!choice!"=="6" goto SYSTEM_MENU
 if "!choice!"=="7" goto TOOLS_MENU
 if "!choice!"=="8" goto OTHER_MENU
-if "!choice!"=="0" exit /b
+if "!choice!"=="0" (popd & exit /b)
 
 call :INVALID "(0-8)" & goto MAIN_MENU
 
@@ -123,7 +123,7 @@ if "!choice!"=="0" goto PERFORMANCE_MENU
 call :INVALID "(0-4)" & goto SERVICES_MENU
 
 :SET_SERVICES
-call :PATH_DIR "Performance" "%LOG%"
+call :PATH_DIR "Performance" "%LOG%" || goto SERVICES_MENU
 echo.
 echo %MSG%
 for /f "usebackq tokens=1,2 delims=," %%A in ("%FILE%") do (
@@ -159,21 +159,21 @@ echo Service startup status file saved in: %TARGET_FILE%
 call :GO & goto SERVICES_MENU
 
 :TASKS_DISABLE
-call :PATH_DIR "Performance" "DisableScheduledTasks"
+call :PATH_DIR "Performance" "DisableScheduledTasks" || goto PERFORMANCE_MENU
 echo.
 echo Disabling unnecessary scheduled tasks
 call :SET_TASKS "disable" "Files\Performance\TasksList.txt"
 call :LOG & goto PERFORMANCE_MENU
 
 :TASKS_ENABLE
-call :PATH_DIR "Performance" "EnableScheduledTasks"
+call :PATH_DIR "Performance" "EnableScheduledTasks" || goto PERFORMANCE_MENU
 echo.
 echo Enabling previously disabled scheduled tasks
 call :SET_TASKS "enable" "Files\Performance\TasksList.txt"
 call :LOG & goto PERFORMANCE_MENU
 
 :BOOT_APPLY
-call :PATH_DIR "Performance" "BootTweaks"
+call :PATH_DIR "Performance" "BootTweaks" || goto PERFORMANCE_MENU
 echo.
 echo Importing boot-up tweaks registry settings
 reg import "Files\Performance\BootTweaks.reg" >> "%LOG_FILE%" 2>&1
@@ -181,7 +181,7 @@ reg import "Files\Performance\BootTweaks.reg" >> "%LOG_FILE%" 2>&1
 call :LOG & goto PERFORMANCE_MENU
 
 :BOOT_RESTORE
-call :PATH_DIR "Performance" "DefaultBootSettings"
+call :PATH_DIR "Performance" "DefaultBootSettings" || goto PERFORMANCE_MENU
 echo.
 echo Importing default boot-up registry settings
 reg import "Files\Performance\DefaultBootSettings.reg" >> "%LOG_FILE%" 2>&1
@@ -275,7 +275,7 @@ if "!choice!"=="0" goto PERFORMANCE_MENU
 call :INVALID "(0-6)" & goto HW_INFO_MENU
 
 :BATTERY_INFO
-call :MKDIR_PROMPT "%PROGRAMDATA%\WinTweaks\Performance"
+call :MKDIR_PROMPT "%PROGRAMDATA%\WinTweaks\Performance" || goto HW_INFO_MENU
 set "BATTERY_REPORT=%MKDIR_DIR%\BatteryReport.html"
 
 cls
@@ -337,7 +337,7 @@ if "!choice!"=="0" goto MAIN_MENU
 call :INVALID "(0-6)" & goto PRIVACY_SECURITY_MENU
 
 :TELEMETRY_DISABLE
-call :PATH_DIR "Security" "DisableTelemetry"
+call :PATH_DIR "Security" "DisableTelemetry" || goto PRIVACY_SECURITY_MENU
 call :CREATE_FILE "Security" "HostsOriginal"
 if errorlevel 1 (
     echo.
@@ -371,7 +371,7 @@ ipconfig /flushdns >> "%LOG_FILE%" 2>&1
 call :LOG & goto PRIVACY_SECURITY_MENU
 
 :TELEMETRY_RESTORE
-call :PATH_DIR "Security" "DefaultTelemetry"
+call :PATH_DIR "Security" "DefaultTelemetry" || goto PRIVACY_SECURITY_MENU
 
 set "HOSTS_PATH=%SYSTEMROOT%\System32\drivers\etc\hosts"
 set "TEMP_FILE=%TEMP%\HostsClean.txt"
@@ -412,12 +412,12 @@ reg import "Files\Security\PrivacyCleanup.reg" >nul 2>&1
 echo Stopping services
 call :NET_EACH stop "BITS" "wuauserv" "DiagTrack"
 
-:: Transfer ownership to the Administrators group and grant full privileges
+:: Transfer ownership to the Administrators group (SID S-1-5-32-544, language independent) and grant full privileges
 echo Cleaning system log files
 for %%F in ("%SYSTEMROOT%\Logs" "%SYSTEMROOT%\System32\LogFiles") do (
     if exist "%%~F" (
-        takeown /f "%%~F" /r /d y >nul 2>&1
-        icacls "%%~F" /grant administrators:F /t /c /q >nul 2>&1
+        takeown /f "%%~F" /a /r /d y >nul 2>&1
+        icacls "%%~F" /grant *S-1-5-32-544:F /t /c /q >nul 2>&1
         del /f /q /s /a "%%~F\*" >nul 2>&1
 
         for /d %%D in ("%%~F\*") do (
@@ -469,7 +469,7 @@ if "!choice!"=="0" goto PRIVACY_SECURITY_MENU
 call :INVALID "(0-3)" & goto WINDOWS_UPDATES_MENU
 
 :UPDATES_DISABLE
-call :PATH_DIR "Security" "DisableUpdates"
+call :PATH_DIR "Security" "DisableUpdates" || goto WINDOWS_UPDATES_MENU
 
 echo.
 echo Disabling Windows Updates via registry
@@ -486,7 +486,7 @@ call :DELETE_FILES "Deleting Windows Update log file" "%SYSTEMROOT%\WindowsUpdat
 call :LOG & goto WINDOWS_UPDATES_MENU
 
 :UPDATES_ENABLE
-call :PATH_DIR "Security" "DefaultUpdates"
+call :PATH_DIR "Security" "DefaultUpdates" || goto WINDOWS_UPDATES_MENU
 
 echo.
 echo Restoring default Windows Update registry settings
@@ -502,7 +502,7 @@ call :LOG & goto WINDOWS_UPDATES_MENU
 call :CONFIRM "WARNING: This will purge all Windows Update data and reset security policies"
 if errorlevel 2 goto WINDOWS_UPDATES_MENU
 
-call :PATH_DIR "Security" "ResetUpdates"
+call :PATH_DIR "Security" "ResetUpdates" || goto WINDOWS_UPDATES_MENU
 
 echo.
 echo Resetting Windows Update registry keys to default
@@ -557,7 +557,7 @@ call :RESTART
 call :LOG & goto WINDOWS_UPDATES_MENU
 
 :SECURITY_ENHANCE
-call :PATH_DIR "Security" "EnhanceSecurity"
+call :PATH_DIR "Security" "EnhanceSecurity" || goto PRIVACY_SECURITY_MENU
 
 echo.
 echo Applying security hardening registry settings
@@ -589,7 +589,7 @@ if errorlevel 2 goto PRIVACY_SECURITY_MENU
 call :CREATE_FOLDER "Security" "GroupPolicyBackup"
 if errorlevel 1 goto PRIVACY_SECURITY_MENU
 
-call :PATH_DIR "Security" "RemoveAllPolicies"
+call :PATH_DIR "Security" "RemoveAllPolicies" || goto PRIVACY_SECURITY_MENU
 
 set "GP_DIR=%WinDir%\System32\GroupPolicy"
 set "GPU_DIR=%WinDir%\System32\GroupPolicyUsers"
@@ -644,7 +644,7 @@ call :LOG & goto PRIVACY_SECURITY_MENU
 call :CONFIRM "WARNING: Restoring previous Group Policy settings will overwrite current changes"
 if errorlevel 2 goto PRIVACY_SECURITY_MENU
 
-call :PATH_DIR "Security" "RestoreAllPolicies"
+call :PATH_DIR "Security" "RestoreAllPolicies" || goto PRIVACY_SECURITY_MENU
 
 set "TARGET_FOLDER=%MKDIR_DIR%\GroupPolicyBackup"
 
@@ -716,7 +716,7 @@ call :INVALID "(0-4)" & goto NETWORK_MENU
 call :CONFIRM "WARNING: This will RESET ALL network configurations"
 if errorlevel 2 goto NETWORK_MENU
 
-call :PATH_DIR "Network" "NetworkReset"
+call :PATH_DIR "Network" "NetworkReset" || goto NETWORK_MENU
 
 echo.
 echo Flushing DNS and caches
@@ -839,7 +839,7 @@ if "!choice!"=="0" goto NETWORK_MENU
 call :INVALID "(0-10)" & goto DNS_MENU
 
 :SET_DNS
-call :PATH_DIR "Network" "DNS"
+call :PATH_DIR "Network" "DNS" || goto DNS_MENU
 echo.
 echo Setting %DNS_NAME% on all connected interfaces
 call :RUN_PS1 "Network\SetDNS.ps1" ^
@@ -1094,7 +1094,9 @@ echo                          [1] File Extensions                               
 echo.
 echo                          [3] Recent Files                                     [4] Launch Location
 echo.
-echo                          [5] 3D Objects                                       [0] Back
+echo                          [5] 3D Objects                                       [6] Refresh Explorer
+echo.
+echo                                                          [0] Back
 echo.
 echo                        ---------------------------------------------------------------------------
 call :PROMPT
@@ -1138,9 +1140,10 @@ if "!choice!"=="5" (
     set "SM_BACK=FILE_EXPLORER_MENU"
     goto SUB_MENU
 )
+if "!choice!"=="6" goto REFRESH_EXPLORER
 if "!choice!"=="0" goto CUSTOMIZATION_MENU
 
-call :INVALID "(0-5)" & goto FILE_EXPLORER_MENU
+call :INVALID "(0-6)" & goto FILE_EXPLORER_MENU
 
 :EXTENSIONS_SHOW
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v HideFileExt /t REG_DWORD /d 0 /f >nul 2>&1
@@ -1186,6 +1189,14 @@ call :GO & goto FILE_EXPLORER_MENU
 :3D_SHOW
 reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\FolderDescriptions\{31C0DD25-9439-4F12-BF41-7FF4EDA38722}\PropertyBag" /v ThisPCPolicy /t REG_SZ /d Show /f >nul 2>&1
 reg add "HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Explorer\FolderDescriptions\{31C0DD25-9439-4F12-BF41-7FF4EDA38722}\PropertyBag" /v ThisPCPolicy /t REG_SZ /d Show /f >nul 2>&1
+call :GO & goto FILE_EXPLORER_MENU
+
+:REFRESH_EXPLORER
+echo.
+echo Restarting File Explorer
+taskkill /f /im explorer.exe >nul 2>&1
+timeout /t 2 /nobreak >nul
+start "" explorer.exe
 call :GO & goto FILE_EXPLORER_MENU
 
 :THEME_DARK
@@ -1247,7 +1258,7 @@ reg delete "HKLM\SYSTEM\CurrentControlSet\Control\TimeZoneInformation" /v RealTi
 call :GO & goto CUSTOMIZATION_MENU
 
 :POWER_SETTINGS_ADD
-call :MKDIR_PROMPT "%USERPROFILE%\Desktop\Powerful Settings.{ED7BA470-8E54-465E-825C-99712043E01C}"
+call :MKDIR_PROMPT "%USERPROFILE%\Desktop\Powerful Settings.{ED7BA470-8E54-465E-825C-99712043E01C}" || goto CUSTOMIZATION_MENU
 call :GO & goto CUSTOMIZATION_MENU
 
 :POWER_SETTINGS_REMOVE
@@ -1408,7 +1419,7 @@ if %errorlevel% equ 0 (
     call :GO & goto SYSTEM_MENU
 )
 
-call :PATH_DIR "System" "RestorePoint"
+call :PATH_DIR "System" "RestorePoint" || goto SYSTEM_MENU
 echo.
 echo Creating a restore point failed. Attempting to fix system dependencies
 echo Enabling System Restore on the C: drive
@@ -1455,7 +1466,7 @@ cls
 call :CREATE_FOLDER "System" "FullRegistryBackup"
 if errorlevel 1 goto SYSTEM_MENU
 
-call :PATH_DIR "System" "FullRegistryBackup"
+call :PATH_DIR "System" "FullRegistryBackup" || goto SYSTEM_MENU
 
 set "SUCCESS_COUNT=0"
 echo Creating full registry backup
@@ -1594,11 +1605,11 @@ call :CHOICE "(Select 'N' to specify a local install.wim/esd path)"
 if errorlevel 2 (
     set "SRC="
     set "IDX="
-	echo.
+    echo.
     set /p "SRC=Enter path to install.wim/install.esd: "
 
     if not exist "!SRC!" (
-	echo.
+        echo.
         echo [ERROR] File not found: !SRC!
         call :GO & goto DISM_MENU
     )
@@ -1843,32 +1854,38 @@ if !errorlevel! equ 1 (
 exit /b
 
 :MKDIR_PROMPT
+:: Usage: call :MKDIR_PROMPT "<dir>"   (sets MKDIR_DIR, returns 1 on failure)
 set "MKDIR_DIR=%~1"
+if exist "!MKDIR_DIR!" exit /b 0
 
-:: Create the folder if it does not exist
-if not exist "%MKDIR_DIR%" (
-    mkdir "%~1" >nul 2>&1
-    if errorlevel 1 (
-        echo Failed to create: %MKDIR_DIR%
-        pause
-        goto MAIN_MENU
-    )
+mkdir "!MKDIR_DIR!" >nul 2>&1
+if errorlevel 1 (
+    echo.
+    echo [ERROR] Failed to create: !MKDIR_DIR!
+    pause
+    exit /b 1
 )
-exit /b
+exit /b 0
 
 :PATH_DIR
 :: Define the base directory within PROGRAMDATA for organizational consistency
-call :MKDIR_PROMPT "%PROGRAMDATA%\WinTweaks\%~1"
+call :MKDIR_PROMPT "%PROGRAMDATA%\WinTweaks\%~1" || exit /b 1
 
 :: Set the full path for the current log file
 set "LOG_FILE=%MKDIR_DIR%\%~2.log"
 
 :: Initialize the log file with a fresh timestamp header for every session
 (echo Start at %time% %date% & echo.) > "%LOG_FILE%" 2>&1
-exit /b
+if errorlevel 1 (
+    echo.
+    echo [ERROR] Failed to create log file: %LOG_FILE%
+    pause
+    exit /b 1
+)
+exit /b 0
 
 :CREATE_FILE
-call :MKDIR_PROMPT "%PROGRAMDATA%\WinTweaks\%~1"
+call :MKDIR_PROMPT "%PROGRAMDATA%\WinTweaks\%~1" || exit /b 1
 
 set "TARGET_FILE=%PROGRAMDATA%\WinTweaks\%~1\%~2"
 if exist "%TARGET_FILE%" (
@@ -1882,11 +1899,11 @@ if exist "%TARGET_FILE%" (
 
 if exist "%TARGET_FILE%" (
     echo.
-    echo Failed to delete old file
+    echo [ERROR] Failed to delete existing file: %TARGET_FILE%
     pause
     exit /b 1
 )
-exit /b
+exit /b 0
 
 :CREATE_FOLDER
 set "TARGET_FOLDER=%PROGRAMDATA%\WinTweaks\%~1\%~2"
@@ -1901,13 +1918,12 @@ if exist "%TARGET_FOLDER%" (
 
 if exist "%TARGET_FOLDER%" (
     echo.
-    echo Failed to delete old folder
+    echo [ERROR] Failed to delete existing folder: %TARGET_FOLDER%
     pause
     exit /b 1
-) else (
-    call :MKDIR_PROMPT "%PROGRAMDATA%\WinTweaks\%~1\%~2"
 )
-exit /b
+call :MKDIR_PROMPT "%TARGET_FOLDER%" || exit /b 1
+exit /b 0
 
 :MOVE_FOLDER
 :: Usage: call :MOVE_FOLDER "<source>" "<destination>" "<message>" "<verb used in the error text>"
@@ -1984,11 +2000,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "Files\%PS1_FILE%" %1 %2 %3 
 exit /b
 
 :INFO_SCRIPT
-call :PATH_DIR "%~1" "%~2"
+call :PATH_DIR "%~1" "%~2" || exit /b 1
 cls
 call :RUN_PS1 "%~1\%~2.ps1" "%LOG_FILE%"
 call :LOG
-exit /b
+exit /b 0
 
 :SET_TASKS
 for /f "usebackq delims=" %%A in ("%~2") do (
@@ -2017,16 +2033,16 @@ call :GO
 exit /b
 
 :NET_CONTROL
-set "SVC_STATE="
-for /f "delims=" %%L in ('sc query "%~1" 2^>nul ^| findstr /i "STATE"') do set "SVC_STATE=%%L"
-
-if not defined SVC_STATE (
+:: Usage: call :NET_CONTROL "<service>" "<start|stop>"
+:: Existence is checked via the sc exit code (1060), not by parsing localized text
+sc query "%~1" >nul 2>&1
+if !errorlevel! equ 1060 (
     echo [NOT FOUND]: %~1
     exit /b 1
 )
 
 if /i "%~2"=="stop" (
-    echo !SVC_STATE! | find /i "STOPPED" >nul
+    sc query "%~1" | findstr /i "STOPPED" >nul
     if !errorlevel! equ 0 (
         echo [ALREADY STOPPED]: %~1
     ) else (
@@ -2038,7 +2054,7 @@ if /i "%~2"=="stop" (
         )
     )
 ) else if /i "%~2"=="start" (
-    echo !SVC_STATE! | find /i "RUNNING" >nul
+    sc query "%~1" | findstr /i "RUNNING" >nul
     if !errorlevel! equ 0 (
         echo [ALREADY RUNNING]: %~1
     ) else (
@@ -2125,9 +2141,25 @@ exit /b 0
 call :DELETE_FOLDERS "Cleaning %~2 data" "%LOCALAPPDATA%\%~1"
 exit /b 0
 
-:CLEAN_BROWSER_CACHES
-set "EMPTY=%TEMP%\__empty_%RANDOM%"
+:: The empty helper folder lives OUTSIDE the folders being cleaned (robocopy /MIR source)
+:EMPTY_CREATE
+set "EMPTY=%PROGRAMDATA%\WinTweaks\__empty_%RANDOM%"
 md "%EMPTY%" >nul 2>&1
+if not exist "%EMPTY%" (
+    echo.
+    echo [ERROR] Failed to create the temporary cleaning folder: %EMPTY%
+    pause
+    exit /b 1
+)
+exit /b 0
+
+:EMPTY_REMOVE
+if defined EMPTY rd /s /q "%EMPTY%" >nul 2>&1
+set "EMPTY="
+exit /b 0
+
+:CLEAN_BROWSER_CACHES
+call :EMPTY_CREATE || exit /b 1
 
 call :FOR_EACH_CHROMIUM :CLEAN_CHROMIUM_CACHE
 
@@ -2144,7 +2176,7 @@ if exist "%APPDATA%\Mozilla\Firefox" (
     call :CLEAN_DIR "%APPDATA%\Mozilla\Firefox\Crash Reports"
 )
 
-rd /s /q "%EMPTY%" >nul 2>&1
+call :EMPTY_REMOVE
 exit /b
 
 :CLEAN_DIR
@@ -2152,15 +2184,13 @@ if exist "%~1" robocopy "%EMPTY%" "%~1" /MIR /R:0 /W:0 /NFL /NDL /NJH /NJS /NC /
 exit /b
 
 :CLEANING_FUNCTION
-set "EMPTY=%TEMP%\__empty_%RANDOM%"
-md "%EMPTY%" >nul 2>&1
+call :EMPTY_CREATE || exit /b 1
 
 echo Cleaning Temp and Prefetch folders
 for %%F in ("%TEMP%" "%SYSTEMROOT%\TEMP" "%SYSTEMROOT%\Prefetch") do (
     call :CLEAN_DIR "%%~F"
 )
-
-rd /s /q "%EMPTY%" >nul 2>&1
+call :EMPTY_REMOVE
 
 :: Clear the "Recent Items" list shown in File Explorer
 call :DELETE_FILES "Clearing recent files" "%APPDATA%\Microsoft\Windows\Recent\*.lnk"
@@ -2244,9 +2274,20 @@ set "tmp_list=%temp%\choco_list_%~1.txt"
 
 echo %~2
 echo.
-choco %~3 -r > "%tmp_list%" 2>&1
+choco %~3 -r > "%tmp_list%" 2>nul
 
-for /f "usebackq tokens=1,2 delims=|" %%A in ("%tmp_list%") do echo %%A %%B
+for %%Z in ("%tmp_list%") do if %%~zZ equ 0 (
+    echo Nothing found
+    del "%tmp_list%" >nul 2>&1
+    pause
+    exit /b 1
+)
+
+if /i "%~3"=="outdated" (
+    for /f "usebackq tokens=1-3 delims=|" %%A in ("%tmp_list%") do echo %%A  %%B -^> %%C
+) else (
+    for /f "usebackq tokens=1,2 delims=|" %%A in ("%tmp_list%") do echo %%A %%B
+)
 
 call :PRINT_ACTION_PROMPT "%~1"
 
