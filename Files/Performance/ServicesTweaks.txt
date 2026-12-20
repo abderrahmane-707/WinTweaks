@@ -13,7 +13,7 @@ Browser,disabled
 BTAGService,disabled
 BthAvctpSvc,disabled
 bthserv,disabled
-camsvc,disabled
+camsvc,demand
 CBDHsvc,demand
 CDPSvc,disabled
 CertPropSvc,demand
