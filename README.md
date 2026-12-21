@@ -1,9 +1,11 @@
-# WinTweaks
+# 🛠️ WinTweaks
 
 Powerful Windows optimization and maintenance toolkit designed to improve performance,
 strengthen privacy, and enhance security through a centralized command-line interface.
 
-## Features
+---
+
+## ✨ Features
 
 | Section | Highlights |
 |---|---|
@@ -16,14 +18,20 @@ strengthen privacy, and enhance security through a centralized command-line inte
 | **Tools** | SFC, DISM, CHKDSK, memory diagnostics |
 | **Other** | Run the Chris Titus tool, delete script data |
 
-## Requirements
+---
 
-- Windows 10 or 11
-- Windows PowerShell 5.1 or later
-- Administrator privileges
-- A 64-bit PowerShell window on 64-bit systems
+## 📋 Requirements
 
-## Usage
+| Requirement | Details |
+|-------------|---------|
+| **Operating System** | Windows 10 or 11 |
+| **PowerShell** | Windows PowerShell 5.1 or later |
+| **Privileges** | Administrator (required) |
+| **Architecture** | A 64-bit PowerShell window on 64-bit systems |
+
+---
+
+## 🚀 Usage
 
 1. TURN OFF your antivirus protections (e.g. Windows Defender...)
 
@@ -42,32 +50,41 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Tweak.ps1
 
 Or simply run `Run.bat`
 
-## Project Structure
+---
+
+## 📁 Project Structure
 
 ```text
 WinTweaks/
-├── Tweak.ps1
-├── Run.bat
-└── Files/
-    ├── Common/
-    ├── Customization/
-    ├── Network/
-    ├── Other/
-    ├── Packages/
-    ├── Performance/
-    ├── Security/
-    ├── System/
-    └── Tools/
+├── 📜 Tweak.ps1
+├── 📜 Run.bat
+└── 📂 Files/
+    ├── 📂 Common/
+    ├── 📂 Customization/
+    ├── 📂 Network/
+    ├── 📂 Other/
+    ├── 📂 Packages/
+    ├── 📂 Performance/
+    ├── 📂 Security/
+    ├── 📂 System/
+    └── 📂 Tools/
 ```
 
-## Logs and Backups
+---
+
+## 🗂️ Logs and Backups
 
 Logs, exports and backups are stored in `%ProgramData%\WinTweaks`.
+
+---
 
 ## ⚠️ Warnings
 
 * Create a **System Restore Point**
 * Review each tweak before applying it
 
+---
+
 ## 📧 Contact
+
 Email: **k.abderrahmane707@gmail.com**
