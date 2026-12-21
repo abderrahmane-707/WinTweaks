@@ -1,56 +1,73 @@
-# 🚀 WinTweaks
+# WinTweaks
 
-**WinTweaks** is a powerful Windows optimization and maintenance toolkit designed to improve performance, strengthen privacy, and enhance security through a centralized command-line interface.
+Powerful Windows optimization and maintenance toolkit designed to improve performance,
+strengthen privacy, and enhance security through a centralized command-line interface.
 
----
+## Features
 
-## ✨ Features
+| Section | Highlights |
+|---|---|
+| **Performance** | Services, scheduled tasks, boot tweaks, cleanup, power plans, hardware info |
+| **Security** | Telemetry, privacy cleanup, Windows Update, hardening, Group Policy |
+| **Network** | Network reset, DNS switching, Wi-Fi password export |
+| **Packages** | Install, update and remove software with Chocolatey; remove Microsoft Store apps |
+| **Customization** | File Explorer, theme, context menu, notifications |
+| **System** | Restore points, registry backup, system and activate Windows |
+| **Tools** | SFC, DISM, CHKDSK, memory diagnostics |
+| **Other** | Run the Chris Titus tool, delete script data |
 
-* Activating Windows and Microsoft Office
-* Disable Microsoft Defender
-* Disable unnecessary background tasks
-* Disable Windows telemetry
-* Disable Windows Update
-* Improve startup performance
-* Install common software packages using Chocolatey
-* Remove temporary files
-* Safely disable unnecessary Windows services
-* Show Hardware Information
-* View saved Wi-Fi passwords
-* And more...
+## Requirements
 
----
+- Windows 10 or 11
+- Windows PowerShell 5.1 or later
+- Administrator privileges
+- A 64-bit PowerShell window on 64-bit systems
 
-## 📥 Installation
+## Usage
 
-Clone the repository:
+1. TURN OFF your antivirus protections (e.g. Windows Defender...)
+
+2. Clone the repository:
 
 ```cmd
 git clone https://github.com/abderrahmane-707/WinTweaks.git
 ```
 
----
+3. Open PowerShell as Administrator in the project folder and run:
 
-## ▶️ Usage
+```powershell
+# Run the script, bypassing the execution policy for this process only
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Tweak.ps1
+```
 
-1. Launch WinTweaks with administrator privileges.
-2. Select a category from the main menu.
+Or simply run `Run.bat`
 
----
+## Project Structure
 
-## ⚠️ Warning
+```text
+WinTweaks/
+├── Tweak.ps1
+├── Run.bat
+└── Files/
+    ├── Common/
+    ├── Customization/
+    ├── Network/
+    ├── Other/
+    ├── Packages/
+    ├── Performance/
+    ├── Security/
+    ├── System/
+    └── Tools/
+```
 
-WinTweaks modifies Windows services, registry settings, security policies, and system components.
+## Logs and Backups
 
-Before applying major changes, it is strongly recommended to:
+Logs, exports and backups are stored in `%ProgramData%\WinTweaks`.
+
+## ⚠️ Warnings
 
 * Create a **System Restore Point**
-* Back up important data
 * Review each tweak before applying it
-
-> Use this software at your own risk.
-
----
 
 ## 📧 Contact
 Email: **k.abderrahmane707@gmail.com**
