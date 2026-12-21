@@ -1607,11 +1607,9 @@ function Show-PackageMenu {
     param([Parameter(Mandatory)][object[]]$Packages)
     Clear-Host
     Write-Host
-    Write-Host (' ' * 58 + '\\!//')
-    Write-Host (' ' * 58 + '(o o)')
-    Write-Host (' ' * 14 + '-------------------------------oOOo-(_)-oOOo-------------------------------')
-    Write-Host (' ' * 39 + 'Chocolatey Package Manager')
-    Write-Host (' ' * 14 + ('-' * 75))
+    $text = ' Chocolatey '
+    $left = [math]::Floor((75 - $text.Length) / 2)
+    Write-Host (' ' * 14 + ('-' * $left) + $text + ('-' * (75 - $left - $text.Length)))
     Write-Host
     $count = $Packages.Count
     $rows  = [int][math]::Ceiling($count / 3)
