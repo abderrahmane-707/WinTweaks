@@ -88,7 +88,7 @@ function Export-ServiceStartup {
 }
 
 try {
-    if ($PSCmdlet.ParameterSetName -eq 'Export') {
+    if ($Export) {
         Export-ServiceStartup
     }
     else {

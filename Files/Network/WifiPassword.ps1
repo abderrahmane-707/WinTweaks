@@ -56,6 +56,7 @@ function Get-LastConnectedMap {
             $map[$props.ProfileName] = $dt
         } catch {
             # Ignore malformed entries
+            Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)"
         }
     }
 

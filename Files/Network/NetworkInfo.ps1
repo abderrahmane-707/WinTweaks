@@ -1,8 +1,6 @@
 param (
     [Parameter(Position = 0)]
-    [string]$LogPath,
-
-    [string]$ExportPath
+    [string]$LogPath
 )
 
 . (Join-Path $PSScriptRoot '..\Common\Init.ps1')

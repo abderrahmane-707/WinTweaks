@@ -188,19 +188,19 @@ try {
 $diskDetails = @{}
 try {
     Get-Disk -ErrorAction Stop | ForEach-Object { $diskDetails["$($_.Number)"] = $_ }
-} catch { }
+} catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
 
 $partitionMap = @{}
 try {
     Get-Partition -ErrorAction Stop | ForEach-Object { $partitionMap["$($_.DiskNumber):$($_.Offset)"] = $_ }
-} catch { }
+} catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
 
 $volumeMap = @{}
 try {
     Get-Volume -ErrorAction Stop |
         Where-Object { "$($_.DriveLetter)".Trim([char]0) -ne '' } |
         ForEach-Object { $volumeMap["$($_.DriveLetter):"] = $_ }
-} catch { }
+} catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
 
 # Win32_Volume: dirty bit, compression, indexing, volume id -> drive letter
 $win32Volumes  = @{}
@@ -212,7 +212,7 @@ try {
             $volIdToLetter[$_.DeviceID]    = $_.DriveLetter
         }
     }
-} catch { }
+} catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
 
 # Shadow copies / System Restore
 $shadowStorage = @{}
@@ -226,7 +226,7 @@ try {
         $l = $volIdToLetter[$c.VolumeName]
         if ($l) { $shadowCount[$l] = 1 + [int]$shadowCount[$l] }
     }
-} catch { }
+} catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
 
 # Pagefiles
 $pageFiles = @{}
@@ -234,7 +234,7 @@ try {
     Get-CimInstance Win32_PageFileUsage -ErrorAction Stop | ForEach-Object {
         $pageFiles[$_.Name.Substring(0, 2).ToUpper()] = $_
     }
-} catch { }
+} catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
 
 # BitLocker
 $bitLockerMap     = @{}
@@ -250,7 +250,7 @@ try {
         }
         $bitLockerMap["$($v.DriveLetter)"] = $state
     }
-} catch { }
+} catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
 
 # BitLocker details (method, percentage, lock status, protectors)
 $bitLockerDetail = @{}
@@ -258,13 +258,7 @@ try {
     Get-BitLockerVolume -ErrorAction Stop | ForEach-Object {
         $bitLockerDetail["$($_.MountPoint)".TrimEnd('\')] = $_
     }
-} catch { }
-
-# SMART failure prediction
-$failurePredict = @()
-try {
-    $failurePredict = @(Get-CimInstance -Namespace 'root\wmi' -ClassName MSStorageDriver_FailurePredictStatus -ErrorAction Stop)
-} catch { }
+} catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
 
 # TRIM state (global setting)
 $trimText = 'N/A'
@@ -279,7 +273,7 @@ try {
         }
     }
     if ($trimParts.Count -gt 0) { $trimText = $trimParts -join ', ' }
-} catch { }
+} catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
 
 # Match Win32_DiskDrive with Get-PhysicalDisk: by number then by serial number
 function Find-PhysicalDisk {
@@ -572,7 +566,7 @@ try {
             try {
                 $members = @(Get-PhysicalDisk -StoragePool $pool -ErrorAction Stop | ForEach-Object { $_.FriendlyName })
                 Write-Field 'Member Disks' $(if ($members.Count -gt 0) { $members -join ', ' } else { 'N/A' })
-            } catch { }
+            } catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
             Write-ConsoleLog $LogPath ""
         }
     } else {

@@ -52,7 +52,7 @@ function Get-FirmwareType {
         $t = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control' -Name PEFirmwareType -ErrorAction Stop).PEFirmwareType
         if ($t -eq 2) { return 'UEFI' }
         if ($t -eq 1) { return 'Legacy BIOS' }
-    } catch { }
+    } catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
 
     # Fallback: kernel32!GetFirmwareType (Windows 8+): 1 = BIOS, 2 = UEFI
     try {
@@ -71,7 +71,7 @@ public class FirmwareNative {
             if ($ft -eq 2) { return 'UEFI' }
             if ($ft -eq 1) { return 'Legacy BIOS' }
         }
-    } catch { }
+    } catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
 
     if (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Control\SecureBoot\State') { return 'UEFI' }
     return 'Unknown'
@@ -97,13 +97,13 @@ catch { Write-ConsoleLog $LogPath "Error accessing motherboard information: $($_
 try { $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop }
 catch { Write-ConsoleLog $LogPath "Error accessing computer system information: $($_.Exception.Message)" }
 
-try { $csp = Get-CimInstance Win32_ComputerSystemProduct -ErrorAction Stop | Select-Object -First 1 } catch { }
-try { $enc = Get-CimInstance Win32_SystemEnclosure -ErrorAction Stop | Select-Object -First 1 } catch { }
+try { $csp = Get-CimInstance Win32_ComputerSystemProduct -ErrorAction Stop | Select-Object -First 1 } catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
+try { $enc = Get-CimInstance Win32_SystemEnclosure -ErrorAction Stop | Select-Object -First 1 } catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
 
 try { $bios = Get-CimInstance Win32_BIOS -ErrorAction Stop | Select-Object -First 1 }
 catch { Write-ConsoleLog $LogPath "Error accessing BIOS information: $($_.Exception.Message)" }
 
-try { $cpu = Get-CimInstance Win32_Processor -ErrorAction Stop | Select-Object -First 1 } catch { }
+try { $cpu = Get-CimInstance Win32_Processor -ErrorAction Stop | Select-Object -First 1 } catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
 
 #  System identity
 Write-ConsoleLog $LogPath "System Identity:"
@@ -207,5 +207,5 @@ try {
         $spec = ("$($tpm.SpecVersion)" -split ',')[0].Trim()
         $tpmText = "Present, spec $spec"
     }
-} catch { }
+} catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
 Write-Field 'TPM' $tpmText

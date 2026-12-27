@@ -4,7 +4,7 @@
 Write-Host "Windows Activation Status:"
 
 try {
-    # Fetch the active Windows license by ApplicationId (Windows' fixed GUID) —
+    # Fetch the active Windows license by ApplicationId (Windows' fixed GUID) -
     # faster and more precise than 'Name LIKE Windows%'.
     $license = Get-CimInstance -ClassName SoftwareLicensingProduct `
         -Filter "ApplicationId = '55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL" `

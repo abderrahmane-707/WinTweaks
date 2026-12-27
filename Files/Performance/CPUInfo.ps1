@@ -114,7 +114,7 @@ try {
     $cacheEntries = $null
     try {
         $cacheEntries = Get-CimInstance -ClassName Win32_CacheMemory -ErrorAction Stop
-    } catch { }
+    } catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
 
     if ($cpuInstances) {
         foreach ($cpuInfo in $cpuInstances) {

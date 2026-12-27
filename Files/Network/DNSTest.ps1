@@ -69,6 +69,7 @@ $results = foreach ($server in $testServers) {
         }
     }
     catch {
+        Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)"
     }
 
     $resultObj = [PSCustomObject]@{

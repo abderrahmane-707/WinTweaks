@@ -140,10 +140,10 @@ try {
     $arrays = @(Get-CimInstance Win32_PhysicalMemoryArray -ErrorAction Stop)
     $array  = $arrays | Where-Object { $_.Use -eq 3 } | Select-Object -First 1   # 3 = System Memory
     if (-not $array) { $array = $arrays | Select-Object -First 1 }
-} catch { }
+} catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
 
-try { $pageFiles    = @(Get-CimInstance Win32_PageFileUsage   -ErrorAction Stop) } catch { }
-try { $pageSettings = @(Get-CimInstance Win32_PageFileSetting -ErrorAction Stop) } catch { }
+try { $pageFiles    = @(Get-CimInstance Win32_PageFileUsage   -ErrorAction Stop) } catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
+try { $pageSettings = @(Get-CimInstance Win32_PageFileSetting -ErrorAction Stop) } catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
 
 $installedBytes = 0.0
 if ($modules.Count -gt 0) {
@@ -251,7 +251,7 @@ try {
     Write-Field 'Memory Compression' $(if ($mm.MemoryCompression) { 'Enabled' } else { 'Disabled' })
     $mc = Get-Process -Name 'Memory Compression' -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($mc) { Write-Field 'Compressed Store' (Format-Size ([double]$mc.WorkingSet64)) }
-} catch { }
+} catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
 
 # Slots and error correction type (Max Supported removed)
 if ($array) {

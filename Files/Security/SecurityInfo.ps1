@@ -28,7 +28,15 @@ function Write-Result {
     )
 
     if ([string]::IsNullOrEmpty($Value)) { $Value = 'n/a' }
-    Write-ConsoleLog $LogPath ("  {0,-30}: {1}" -f $Label, $Value)
+    $line = "  {0,-30}: {1}" -f $Label, $Value
+    $color = switch ($Level) {
+        'Good' { 'Green' }
+        'Bad'  { 'Red' }
+        'Warn' { 'Yellow' }
+        default { $null }
+    }
+    if ($color) { Write-Host $line -ForegroundColor $color } else { Write-Host $line }
+    Write-Log $LogPath $line
 }
 
 function Test-NoEventsFound($ErrorRecord) {
@@ -170,6 +178,7 @@ try {
     $avList = @(Get-CimInstance -Namespace 'root/SecurityCenter2' -ClassName AntivirusProduct -ErrorAction Stop)
 } catch {
     # SecurityCenter2 isn't present on Server SKUs - not an error
+    Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)"
 }
 
 $anyActive = $false
@@ -205,6 +214,7 @@ try {
         }
     } catch {
         # Get-MpComputerStatus is unavailable on some SKUs (e.g. Server Core) - not an error
+        Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)"
     }
 } catch {
     Write-Result -Label 'Defender' -Value "Unable to check ($($_.Exception.Message))" -Level Warn
@@ -273,6 +283,7 @@ try {
     $done = $true
 } catch {
     # BitLocker module missing (e.g. Home edition) - fall back to WMI below
+    Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)"
 }
 
 if (-not $done) {
@@ -356,6 +367,7 @@ try {
     }
 } catch {
     # COM API unavailable or blocked - fall back below
+    Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)"
 }
 
 if (-not $reported) {

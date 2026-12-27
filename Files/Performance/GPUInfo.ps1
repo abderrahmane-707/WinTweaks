@@ -169,7 +169,7 @@ function Get-VideoMemoryMB {
         $mem = $RegProps.'HardwareInformation.qwMemorySize'
         if ($null -eq $mem) { $mem = $RegProps.'HardwareInformation.MemorySize' }
         if ($mem) {
-            try { return [math]::Round([double](ConvertTo-UInt64Safe $mem) / 1MB, 0) } catch { }
+            try { return [math]::Round([double](ConvertTo-UInt64Safe $mem) / 1MB, 0) } catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
         }
     }
     if ($DxDedicatedBytes -and [double]$DxDedicatedBytes -gt 0) {
@@ -231,7 +231,7 @@ function Get-DirectXRuntimeInfo {
     if (Test-Path $dll) {
         $v = $null
         # FileVersion has an additional tag like (WinBuild.160101.0800); take the number only
-        try { $v = ((Get-Item $dll).VersionInfo.FileVersion -split '\s+')[0] } catch { }
+        try { $v = ((Get-Item $dll).VersionInfo.FileVersion -split '\s+')[0] } catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
         return "DirectX 12 runtime installed ($v)"
     }
     if (Test-Path (Join-Path $env:windir 'System32\d3d11.dll')) { return 'DirectX 11 runtime only' }
@@ -243,7 +243,7 @@ function Get-DirectXRegistryVersion {
     try {
         $dx = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\DirectX' -ErrorAction Stop
         if ($dx.Version) { return $dx.Version }
-    } catch { }
+    } catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
     return 'Unknown'
 }
 
@@ -268,7 +268,7 @@ function Get-VrrOptimizeStatus {
         if ($v -match 'VRROptimizeEnable=(\d)') {
             if ($Matches[1] -eq '1') { return 'Enabled' } else { return 'Disabled' }
         }
-    } catch { }
+    } catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
     return 'Not configured'
 }
 
@@ -277,13 +277,13 @@ function Get-VulkanInfo {
     $loader = Join-Path $env:windir 'System32\vulkan-1.dll'
     $info = [ordered]@{ LoaderPresent = (Test-Path $loader); LoaderVersion = $null; Drivers = @() }
     if ($info.LoaderPresent) {
-        try { $info.LoaderVersion = (Get-Item $loader).VersionInfo.ProductVersion } catch { }
+        try { $info.LoaderVersion = (Get-Item $loader).VersionInfo.ProductVersion } catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
     }
     foreach ($p in 'HKLM:\SOFTWARE\Khronos\Vulkan\Drivers', 'HKLM:\SOFTWARE\WOW6432Node\Khronos\Vulkan\Drivers') {
         try {
             $item = Get-Item -Path $p -ErrorAction Stop
             $info.Drivers += $item.GetValueNames()
-        } catch { }
+        } catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
     }
     $info.Drivers = @($info.Drivers | Select-Object -Unique)
     return [PSCustomObject]$info
@@ -296,15 +296,15 @@ function Get-ComputeInfo {
     $openclDll = Join-Path $sys32 'OpenCL.dll'
 
     $cudaVer = $null
-    if (Test-Path $cudaDll) { try { $cudaVer = (Get-Item $cudaDll).VersionInfo.FileVersion } catch { } }
+    if (Test-Path $cudaDll) { try { $cudaVer = (Get-Item $cudaDll).VersionInfo.FileVersion } catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" } }
 
     $oclVer = $null
-    if (Test-Path $openclDll) { try { $oclVer = (Get-Item $openclDll).VersionInfo.FileVersion } catch { } }
+    if (Test-Path $openclDll) { try { $oclVer = (Get-Item $openclDll).VersionInfo.FileVersion } catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" } }
 
     $oclVendors = @()
     try {
         $oclVendors = @((Get-Item -Path 'HKLM:\SOFTWARE\Khronos\OpenCL\Vendors' -ErrorAction Stop).GetValueNames())
-    } catch { }
+    } catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
 
     [PSCustomObject]@{
         CudaAvailable    = (Test-Path $cudaDll)
