@@ -3,7 +3,7 @@ param (
     [string]$LogPath
 )
 
-. "$PSScriptRoot\..\Common\Logger.ps1"
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
 
 $script:HadError = $false
 
@@ -14,7 +14,7 @@ function Get-CimSafe([string]$Class) {
     }
     catch {
         $script:HadError = $true
-        Write-Log "  [!] $Class query failed: $($_.Exception.Message)"
+        Write-ConsoleLog $LogPath "  [!] $Class query failed: $($_.Exception.Message)"
         $null
     }
 }
@@ -26,10 +26,10 @@ function Format-Date($Date) {
 
 function Write-Field([string]$Label, $Value) {
     if ($null -eq $Value -or "$Value" -eq '') { $Value = 'n/a' }
-    Write-Log ('  {0,-26} {1}' -f ($Label + ':'), $Value)
+    Write-ConsoleLog $LogPath ('  {0,-26} {1}' -f ($Label + ':'), $Value)
 }
 
-Write-Log 'System Information:'
+Write-ConsoleLog $LogPath 'System Information:'
 
 $os    = Get-CimSafe Win32_OperatingSystem
 $cs    = Get-CimSafe Win32_ComputerSystem

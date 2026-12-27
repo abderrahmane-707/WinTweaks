@@ -1,0 +1,16 @@
+Windows Registry Editor Version 5.00
+
+; Add 'Open CMD Here' to the folder context menu
+[HKEY_CURRENT_USER\Software\Classes\Directory\shell\OpenCmdHere]
+@="Open CMD Here"
+"Icon"="cmd.exe"
+
+[HKEY_CURRENT_USER\Software\Classes\Directory\shell\OpenCmdHere\command]
+@="cmd.exe /k pushd \"%V\""
+
+[HKEY_CURRENT_USER\Software\Classes\Directory\Background\shell\OpenCmdHere]
+@="Open CMD Here"
+"Icon"="cmd.exe"
+
+[HKEY_CURRENT_USER\Software\Classes\Directory\Background\shell\OpenCmdHere\command]
+@="cmd.exe /k pushd \"%V\""

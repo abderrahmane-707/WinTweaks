@@ -1,3 +1,6 @@
+# Load shared functions
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
+
 try {
     # Get the current active power plan
     $activePlan = Get-CimInstance -Namespace root\cimv2\power -ClassName Win32_PowerPlan -ErrorAction Stop |

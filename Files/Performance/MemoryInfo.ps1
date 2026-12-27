@@ -3,7 +3,7 @@ param (
     [string]$LogPath
 )
 
-. "$PSScriptRoot\..\Common\Logger.ps1"
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
 
 $ci = [System.Globalization.CultureInfo]::InvariantCulture
 
@@ -23,7 +23,7 @@ function Format-Size {
 # Formatted line (label: value) with uniform indentation
 function Write-Field {
     param ([string]$Label, $Value, [int]$Indent = 2)
-    Write-Log ((' ' * $Indent) + ("${Label}:").PadRight(24) + " $Value")
+    Write-ConsoleLog $LogPath ((' ' * $Indent) + ("${Label}:").PadRight(24) + " $Value")
 }
 
 # Clean strings: trim whitespace and convert empty/placeholder values to $null
@@ -128,13 +128,13 @@ function Get-RankText {
 $os = $null; $cs = $null; $modules = @(); $array = $null; $pageFiles = @(); $pageSettings = @()
 
 try { $os = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop }
-catch { Write-Log "Error querying operating system memory counters: $($_.Exception.Message)" }
+catch { Write-ConsoleLog $LogPath "Error querying operating system memory counters: $($_.Exception.Message)" }
 
 try { $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop }
-catch { Write-Log "Error querying computer system: $($_.Exception.Message)" }
+catch { Write-ConsoleLog $LogPath "Error querying computer system: $($_.Exception.Message)" }
 
 try { $modules = @(Get-CimInstance Win32_PhysicalMemory -ErrorAction Stop | Sort-Object DeviceLocator) }
-catch { Write-Log "Error querying physical memory modules: $($_.Exception.Message)" }
+catch { Write-ConsoleLog $LogPath "Error querying physical memory modules: $($_.Exception.Message)" }
 
 try {
     $arrays = @(Get-CimInstance Win32_PhysicalMemoryArray -ErrorAction Stop)
@@ -153,7 +153,7 @@ if ($modules.Count -gt 0) {
 $totalBytes = 0.0
 
 #  Overview
-Write-Log "Memory Information:"
+Write-ConsoleLog $LogPath "Memory Information:"
 if ($os -and $cs -and $cs.TotalPhysicalMemory -gt 0) {
     $totalBytes = [double]$cs.TotalPhysicalMemory
     $freeBytes  = [double]$os.FreePhysicalMemory * 1KB
@@ -172,12 +172,12 @@ if ($os -and $cs -and $cs.TotalPhysicalMemory -gt 0) {
     Write-Field 'Available Memory' (Format-Size $freeBytes)
     Write-Field 'Memory Usage'     "$($usagePct.ToString('F1', $ci))%"
 } else {
-    Write-Log "  Memory counters are not available."
+    Write-ConsoleLog $LogPath "  Memory counters are not available."
 }
 
 #  Modules
-Write-Log ""
-Write-Log "Memory Modules:"
+Write-ConsoleLog $LogPath ""
+Write-ConsoleLog $LogPath "Memory Modules:"
 if ($modules.Count -gt 0) {
     foreach ($module in $modules) {
         $rated  = if ($module.Speed) { [int]$module.Speed } else { $null }
@@ -195,7 +195,7 @@ if ($modules.Count -gt 0) {
         $chan = Get-ChannelId $module
 
         $slotName = Get-OrNA (Convert-CleanString $module.DeviceLocator)
-        Write-Log "  Slot ${slotName}:"
+        Write-ConsoleLog $LogPath "  Slot ${slotName}:"
         Write-Field 'Bank'           (Get-OrNA (Convert-CleanString $module.BankLabel)) 4
         Write-Field 'Channel'        $(if ($chan) { $chan } else { 'Unknown' }) 4
         Write-Field 'Manufacturer'   (Get-ManufacturerText $module.Manufacturer) 4
@@ -213,17 +213,17 @@ if ($modules.Count -gt 0) {
         Write-Field 'Min / Max Voltage' $voltRange 4
 
         if ($rated -and $actual -and $actual -lt $rated) {
-            Write-Log "    Note: running below rated speed; XMP/DOCP may be disabled in BIOS."
+            Write-ConsoleLog $LogPath "    Note: running below rated speed; XMP/DOCP may be disabled in BIOS."
         }
-        Write-Log ""
+        Write-ConsoleLog $LogPath ""
     }
 } else {
-    Write-Log "  No memory module information available"
-	Write-Log ""
+    Write-ConsoleLog $LogPath "  No memory module information available"
+	Write-ConsoleLog $LogPath ""
 }
 
 #  Current usage breakdown (performance counters via CIM, independent of Windows language)
-Write-Log "Memory Usage Breakdown:"
+Write-ConsoleLog $LogPath "Memory Usage Breakdown:"
 try {
     $null = Get-CimInstance Win32_PerfFormattedData_PerfOS_Memory -ErrorAction Stop
     Start-Sleep -Seconds 1     # Second sample to compute rates (Hard Faults)
@@ -242,7 +242,7 @@ try {
     Write-Field 'Non-Paged Pool'     (Format-Size ([double]$perf.PoolNonpagedBytes))
     Write-Field 'Hard Faults (Pages/s)' ([double]$perf.PagesInputPersec).ToString('F0', $ci)
 } catch {
-    Write-Log "  Performance counters are not available: $($_.Exception.Message)"
+    Write-ConsoleLog $LogPath "  Performance counters are not available: $($_.Exception.Message)"
 }
 
 # Memory compression
@@ -255,8 +255,8 @@ try {
 
 # Slots and error correction type (Max Supported removed)
 if ($array) {
-    Write-Log ""
-    Write-Log "Motherboard Memory Capabilities:"
+    Write-ConsoleLog $LogPath ""
+    Write-ConsoleLog $LogPath "Motherboard Memory Capabilities:"
     $slotsTotal = [int]$array.MemoryDevices
     $slotsUsed  = $modules.Count
     if ($slotsTotal -gt 0) {
@@ -266,8 +266,8 @@ if ($array) {
 }
 
 #  Virtual memory and page file
-Write-Log ""
-Write-Log "Commit Memory (RAM + Page File):"
+Write-ConsoleLog $LogPath ""
+Write-ConsoleLog $LogPath "Commit Memory (RAM + Page File):"
 if ($os) {
     $commitLimit = [double]$os.TotalVirtualMemorySize * 1KB
     $commitFree  = [double]$os.FreeVirtualMemory * 1KB
@@ -282,17 +282,17 @@ if ($os) {
         Write-Field 'Commit Usage' "$($commitPct.ToString('F1', $ci))%"
     }
 } else {
-    Write-Log "  Commit counters are not available."
+    Write-ConsoleLog $LogPath "  Commit counters are not available."
 }
 
-Write-Log ""
-Write-Log "Page File:"
+Write-ConsoleLog $LogPath ""
+Write-ConsoleLog $LogPath "Page File:"
 if ($cs) {
     Write-Field 'Managed Automatically' $(if ($cs.AutomaticManagedPagefile) { 'Yes' } else { 'No' })
 }
 if ($pageFiles.Count -gt 0) {
     foreach ($pf in $pageFiles) {
-        Write-Log "  $($pf.Name)"
+        Write-ConsoleLog $LogPath "  $($pf.Name)"
         Write-Field 'Allocated' "$($pf.AllocatedBaseSize) MB" 4
         Write-Field 'Current Usage' "$($pf.CurrentUsage) MB" 4
         Write-Field 'Peak Usage' "$($pf.PeakUsage) MB" 4
@@ -303,5 +303,5 @@ if ($pageFiles.Count -gt 0) {
         }
     }
 } else {
-    Write-Log "  No page file configured."
+    Write-ConsoleLog $LogPath "  No page file configured."
 }

@@ -1,0 +1,9 @@
+Windows Registry Editor Version 5.00
+
+; Add 'Kill frozen process' to the desktop context menu
+[HKEY_CURRENT_USER\Software\Classes\DesktopBackground\Shell\KillNotResponding]
+"MUIVerb"="Kill frozen process"
+"Icon"="taskmgr.exe,0"
+
+[HKEY_CURRENT_USER\Software\Classes\DesktopBackground\Shell\KillNotResponding\Command]
+@="cmd.exe /C taskkill.exe /F /FI \"status eq NOT RESPONDING\""

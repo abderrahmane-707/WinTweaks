@@ -6,7 +6,7 @@ param (
     [string]$LogPath
 )
 
-. "$PSScriptRoot\..\Common\Logger.ps1"
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
 
 $FolderPath = $FolderPath.TrimEnd('\')
 
@@ -21,7 +21,7 @@ if (Test-Path $ZipPath) {
     choice /C YN /N /M "`n$ZipFileName already exists. Do you want to replace the existing archive? (Y/N): "
     
     if ($LASTEXITCODE -eq 2) {
-        Write-Log "Keeping the existing archive. Compression cancelled"
+        Write-ConsoleLog $LogPath "Keeping the existing archive. Compression cancelled"
         exit 0
     }
 }
@@ -47,7 +47,7 @@ $FolderSize = Get-FolderSize -Path $FolderPath
 $FormattedFolderSize = Format-FileSize -Bytes $FolderSize
 
 # Create ZIP archive
-Write-Log "`nCompressing hive files"
+Write-ConsoleLog $LogPath "`nCompressing hive files"
 try {
     Compress-Archive `
         -Path "$FolderPath\*" `
@@ -57,7 +57,7 @@ try {
         -ErrorAction Stop
 }
 catch {
-    Write-Log "Compression failed - $_"
+    Write-ConsoleLog $LogPath "Compression failed - $_"
     exit 1
 }
 
@@ -70,26 +70,26 @@ if (Test-Path $ZipPath) {
 
     # Make sure the archive is not empty/corrupt before deleting the source folder
     if ($ZipSize -le 0) {
-        Write-Log "Archive '$ZipPath' was created but is empty. Keeping source folder and aborting"
+        Write-ConsoleLog $LogPath "Archive '$ZipPath' was created but is empty. Keeping source folder and aborting"
         exit 1
     }
 
     # Remove temporary source folder
-    Write-Log "Deleting $FolderPath"
+    Write-ConsoleLog $LogPath "Deleting $FolderPath"
     try {
         Remove-Item $FolderPath -Recurse -Force -ErrorAction Stop
     }
     catch {
-        Write-Log "Failed to delete source folder '$FolderPath' - $_"
+        Write-ConsoleLog $LogPath "Failed to delete source folder '$FolderPath' - $_"
         exit 1
     }
 
     # Display summary
-    Write-Log "`nSize Before compress: $FormattedFolderSize"
-    Write-Log "Size After compress:  $FormattedZipSize"
-    Write-Log "`nBackup saved in: $ZipPath"
+    Write-ConsoleLog $LogPath "`nSize Before compress: $FormattedFolderSize"
+    Write-ConsoleLog $LogPath "Size After compress:  $FormattedZipSize"
+    Write-ConsoleLog $LogPath "`nBackup saved in: $ZipPath"
 }
 else {
-    Write-Log "Archive was not created"
+    Write-ConsoleLog $LogPath "Archive was not created"
     exit 1
 }

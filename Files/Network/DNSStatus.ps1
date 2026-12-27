@@ -1,4 +1,5 @@
 # Show DNS servers configured on active network adapters
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
 Write-Host "Network Adapters DNS Settings:"
 
 # Get the interface indexes that are actually active (Status = Up)

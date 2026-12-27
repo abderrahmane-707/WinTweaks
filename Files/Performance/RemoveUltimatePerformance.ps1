@@ -1,3 +1,6 @@
+# Load shared functions
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
+
 $planName = "Ultimate Performance"
 $balancedGUID = "381b4222-f694-41f0-9685-ff5bb260df2e"
 
@@ -39,5 +42,7 @@ try {
     Write-Host "Successfully deleted $planName"
 }
 catch {
-    Write-Error "An error occurred during removal: $($_.Exception.Message)"
+    Write-Error "An error occurred during removal: $($_.Exception.Message)" -ErrorAction Continue
+    # Exit 2 is reserved for unexpected failures (1 means the plan was not found)
+    exit 2
 }

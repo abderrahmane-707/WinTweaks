@@ -3,7 +3,7 @@ param (
     [string]$LogPath
 )
 
-. "$PSScriptRoot\..\Common\Logger.ps1"
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
 
 # Return "N/A" for empty values
 function Get-Value {
@@ -122,56 +122,56 @@ try {
             $identity = Get-CpuIdentity $cpuInfo.Description
             $l1Total  = Get-CacheTotalKB $cacheEntries 3
 
-            Write-Log "Processor Details ($($cpuInfo.DeviceID))"
-            Write-Log "  Manufacturer:         $(Get-Value $cpuInfo.Manufacturer)"
-            Write-Log "  Name:                 $(Get-Value $cpuInfo.Name)"
-            Write-Log "  Description:          $(Get-Value $cpuInfo.Description)"
-            Write-Log "  Family:               $($identity.Family)"
-            Write-Log "  Model:                $($identity.Model)"
-            Write-Log "  Stepping:             $($identity.Stepping)"
+            Write-ConsoleLog $LogPath "Processor Details ($($cpuInfo.DeviceID))"
+            Write-ConsoleLog $LogPath "  Manufacturer:         $(Get-Value $cpuInfo.Manufacturer)"
+            Write-ConsoleLog $LogPath "  Name:                 $(Get-Value $cpuInfo.Name)"
+            Write-ConsoleLog $LogPath "  Description:          $(Get-Value $cpuInfo.Description)"
+            Write-ConsoleLog $LogPath "  Family:               $($identity.Family)"
+            Write-ConsoleLog $LogPath "  Model:                $($identity.Model)"
+            Write-ConsoleLog $LogPath "  Stepping:             $($identity.Stepping)"
 
-            Write-Log "`nArchitecture And Specifications:"
-            Write-Log "  Architecture:        $(Get-ArchitectureName $cpuInfo.Architecture)"
-            Write-Log "  Address Width:       $(Get-Value $cpuInfo.AddressWidth '-bit')"
-            Write-Log "  Cores:               $(Get-Value $cpuInfo.NumberOfCores)"
-            Write-Log "  Enabled Cores:       $(Get-Value $cpuInfo.NumberOfEnabledCore)"
-            Write-Log "  Logical Processors:  $(Get-Value $cpuInfo.NumberOfLogicalProcessors)"
-            Write-Log "  Thread Count:        $(Get-Value $cpuInfo.ThreadCount)"
+            Write-ConsoleLog $LogPath "`nArchitecture And Specifications:"
+            Write-ConsoleLog $LogPath "  Architecture:        $(Get-ArchitectureName $cpuInfo.Architecture)"
+            Write-ConsoleLog $LogPath "  Address Width:       $(Get-Value $cpuInfo.AddressWidth '-bit')"
+            Write-ConsoleLog $LogPath "  Cores:               $(Get-Value $cpuInfo.NumberOfCores)"
+            Write-ConsoleLog $LogPath "  Enabled Cores:       $(Get-Value $cpuInfo.NumberOfEnabledCore)"
+            Write-ConsoleLog $LogPath "  Logical Processors:  $(Get-Value $cpuInfo.NumberOfLogicalProcessors)"
+            Write-ConsoleLog $LogPath "  Thread Count:        $(Get-Value $cpuInfo.ThreadCount)"
 
-            Write-Log "`nVirtualization Support:"
-            Write-Log "  Virtualization Enabled (BIOS): $(Get-YesNo $cpuInfo.VirtualizationFirmwareEnabled)"
-            Write-Log "  SLAT Support:                  $(Get-YesNo $cpuInfo.SecondLevelAddressTranslationExtensions)"
-            Write-Log "  VM Monitor Extensions:         $(Get-YesNo $cpuInfo.VMMonitorModeExtensions)"
+            Write-ConsoleLog $LogPath "`nVirtualization Support:"
+            Write-ConsoleLog $LogPath "  Virtualization Enabled (BIOS): $(Get-YesNo $cpuInfo.VirtualizationFirmwareEnabled)"
+            Write-ConsoleLog $LogPath "  SLAT Support:                  $(Get-YesNo $cpuInfo.SecondLevelAddressTranslationExtensions)"
+            Write-ConsoleLog $LogPath "  VM Monitor Extensions:         $(Get-YesNo $cpuInfo.VMMonitorModeExtensions)"
 
-            Write-Log "`nClock Speed:"
-            Write-Log "  Current Clock:       $(Get-Value $cpuInfo.CurrentClockSpeed ' MHz')"
-            Write-Log "  Max Clock Speed:     $(Get-Value $cpuInfo.MaxClockSpeed ' MHz')"
-            Write-Log "  Bus Speed (ExtClock): $(Get-Value $cpuInfo.ExtClock ' MHz')"
+            Write-ConsoleLog $LogPath "`nClock Speed:"
+            Write-ConsoleLog $LogPath "  Current Clock:       $(Get-Value $cpuInfo.CurrentClockSpeed ' MHz')"
+            Write-ConsoleLog $LogPath "  Max Clock Speed:     $(Get-Value $cpuInfo.MaxClockSpeed ' MHz')"
+            Write-ConsoleLog $LogPath "  Bus Speed (ExtClock): $(Get-Value $cpuInfo.ExtClock ' MHz')"
 
-            Write-Log "`nCache Information:"
-            Write-Log "  L1 Cache Size (total): $(Get-Value $l1Total ' KB')"
-            Write-Log "  L2 Cache Size:       $(Get-Value $cpuInfo.L2CacheSize ' KB')"
-            Write-Log "  L3 Cache Size:       $(Get-Value $cpuInfo.L3CacheSize ' KB')"
+            Write-ConsoleLog $LogPath "`nCache Information:"
+            Write-ConsoleLog $LogPath "  L1 Cache Size (total): $(Get-Value $l1Total ' KB')"
+            Write-ConsoleLog $LogPath "  L2 Cache Size:       $(Get-Value $cpuInfo.L2CacheSize ' KB')"
+            Write-ConsoleLog $LogPath "  L3 Cache Size:       $(Get-Value $cpuInfo.L3CacheSize ' KB')"
 
-            Write-Log "`nPower:"
-            Write-Log "  Voltage:             $(Get-VoltageText $cpuInfo.CurrentVoltage $cpuInfo.VoltageCaps)"
+            Write-ConsoleLog $LogPath "`nPower:"
+            Write-ConsoleLog $LogPath "  Voltage:             $(Get-VoltageText $cpuInfo.CurrentVoltage $cpuInfo.VoltageCaps)"
 
-            Write-Log "`nStatus And Identification:"
-            Write-Log "  Device ID:           $(Get-Value $cpuInfo.DeviceID)"
-            Write-Log "  Processor ID:        $(Get-Value $cpuInfo.ProcessorId)"
-            Write-Log "  Part Number:         $(Get-Value $cpuInfo.PartNumber)"
-            Write-Log "  Serial Number:       $(Get-Value $cpuInfo.SerialNumber)"
-            Write-Log "  Socket Designation:  $(Get-Value $cpuInfo.SocketDesignation)"
-            Write-Log "  Socket Type:         $(Get-SocketTypeName $cpuInfo.UpgradeMethod)"
+            Write-ConsoleLog $LogPath "`nStatus And Identification:"
+            Write-ConsoleLog $LogPath "  Device ID:           $(Get-Value $cpuInfo.DeviceID)"
+            Write-ConsoleLog $LogPath "  Processor ID:        $(Get-Value $cpuInfo.ProcessorId)"
+            Write-ConsoleLog $LogPath "  Part Number:         $(Get-Value $cpuInfo.PartNumber)"
+            Write-ConsoleLog $LogPath "  Serial Number:       $(Get-Value $cpuInfo.SerialNumber)"
+            Write-ConsoleLog $LogPath "  Socket Designation:  $(Get-Value $cpuInfo.SocketDesignation)"
+            Write-ConsoleLog $LogPath "  Socket Type:         $(Get-SocketTypeName $cpuInfo.UpgradeMethod)"
 
-            Write-Log "`nLoad And Status:"
-            Write-Log "  Current Load:        $(Get-Value $cpuInfo.LoadPercentage '%')"
-            Write-Log "  Status:              $(Get-Value $cpuInfo.Status)"
+            Write-ConsoleLog $LogPath "`nLoad And Status:"
+            Write-ConsoleLog $LogPath "  Current Load:        $(Get-Value $cpuInfo.LoadPercentage '%')"
+            Write-ConsoleLog $LogPath "  Status:              $(Get-Value $cpuInfo.Status)"
         }
 
     } else {
-        Write-Log "  No processor information found on this system."
+        Write-ConsoleLog $LogPath "  No processor information found on this system."
     }
 } catch {
-    Write-Log "Error retrieving processor information: $($_.Exception.Message)"
+    Write-ConsoleLog $LogPath "Error retrieving processor information: $($_.Exception.Message)"
 }

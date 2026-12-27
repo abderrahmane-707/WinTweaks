@@ -5,6 +5,9 @@ param(
     [switch]$All     # data only: print "target|fs" for every volume to stdout
 )
 
+# Load shared functions (must not write to stdout; output is captured as data)
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
+
 # Display goes to stderr (shown on screen); data goes to stdout (captured by the batch file)
 $ErrorActionPreference = 'SilentlyContinue'
 $oldEncoding = [Console]::OutputEncoding

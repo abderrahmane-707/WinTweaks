@@ -3,6 +3,9 @@ param (
     [string]$TargetDir
 )
 
+# Load shared functions
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
+
 if (Test-Path $TargetDir) {
     
     # Calculate folder statistics safely

@@ -1,0 +1,5 @@
+Windows Registry Editor Version 5.00
+
+; Remove 'Open CMD Here' from the folder context menu
+[-HKEY_CURRENT_USER\Software\Classes\Directory\shell\OpenCmdHere]
+[-HKEY_CURRENT_USER\Software\Classes\Directory\Background\shell\OpenCmdHere]

@@ -1,5 +1,12 @@
-# Exit codes: 0 = OK, 1 = WARNING, 2 = CRITICAL, 3 = UNKNOWN (no SMART data)
+# Load shared functions
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
+
+# Exit codes: 0 = OK, 1 = WARNING, 2 = CRITICAL, 3 = UNKNOWN (no SMART data), 4 = script failure
 $ErrorActionPreference = 'SilentlyContinue'
+trap {
+    Write-ErrorLine "SMART report failed: $($_.Exception.Message)"
+    exit 4
+}
 $issues = New-Object System.Collections.Generic.List[object]
 
 function Add-Issue([string]$Level, [string]$Message) {

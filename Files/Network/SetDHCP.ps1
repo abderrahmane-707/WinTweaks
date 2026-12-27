@@ -1,3 +1,6 @@
+# Load shared functions
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
+
 Write-Host "Setting DHCP on all connected interfaces"
 
 # Find all active network adapters

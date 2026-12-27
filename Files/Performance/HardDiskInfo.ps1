@@ -3,7 +3,7 @@ param (
     [string]$LogPath
 )
 
-. "$PSScriptRoot\..\Common\Logger.ps1"
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
 
 $ci = [System.Globalization.CultureInfo]::InvariantCulture
 $systemDrive = $env:SystemDrive
@@ -52,7 +52,7 @@ function Get-YesNo {
 # Formatted line (label: value) with uniform indentation
 function Write-Field {
     param ([string]$Label, $Value, [int]$Indent = 4)
-    Write-Log ((' ' * $Indent) + ("${Label}:").PadRight(26) + " $Value")
+    Write-ConsoleLog $LogPath ((' ' * $Indent) + ("${Label}:").PadRight(26) + " $Value")
 }
 
 # Disk type: MediaType then BusType then SpindleSpeed then model name
@@ -182,7 +182,7 @@ $physicalDisks = @()
 try {
     $physicalDisks = @(Get-PhysicalDisk -ErrorAction Stop)
 } catch {
-    Write-Log "Note: Get-PhysicalDisk unavailable ($($_.Exception.Message)); disk type falls back to model-name heuristics."
+    Write-ConsoleLog $LogPath "Note: Get-PhysicalDisk unavailable ($($_.Exception.Message)); disk type falls back to model-name heuristics."
 }
 
 $diskDetails = @{}
@@ -293,7 +293,7 @@ function Find-PhysicalDisk {
 }
 
 #  Physical disks and their partitions
-Write-Log "Physical Disks:"
+Write-ConsoleLog $LogPath "Physical Disks:"
 try {
     $disks = @(Get-CimInstance Win32_DiskDrive -ErrorAction Stop | Sort-Object Index)
     if ($disks.Count -gt 0) {
@@ -318,7 +318,7 @@ try {
 
             $sizeText = if ($disk.Size) { "$(Format-Size $disk.Size) ($(Format-DecimalSize $disk.Size) decimal)" } else { 'N/A' }
 
-            Write-Log "  Disk #$($disk.Index):"
+            Write-ConsoleLog $LogPath "  Disk #$($disk.Index):"
             Write-Field 'Model'             $modelName
             Write-Field 'Device ID'         $disk.DeviceID
             Write-Field 'Serial Number'     (Get-Value $(if ($disk.SerialNumber) { $disk.SerialNumber.Trim() }))
@@ -374,7 +374,7 @@ try {
             }
 
             if ($parts.Count -gt 0) {
-                Write-Log "    Partitions ($($parts.Count)):"
+                Write-ConsoleLog $LogPath "    Partitions ($($parts.Count)):"
                 foreach ($part in $parts) {
                     $ld      = @(Get-CimAssociatedInstance -InputObject $part -ResultClassName Win32_LogicalDisk -ErrorAction SilentlyContinue)
                     $letters = ($ld | ForEach-Object { $_.DeviceID }) -join ', '
@@ -391,7 +391,7 @@ try {
                     $gp = $partitionMap["$($disk.Index):$($part.StartingOffset)"]
                     if ($gp -and $gp.IsHidden) { $flags += 'Hidden' }
 
-                    Write-Log "      Partition #$($part.Index):"
+                    Write-ConsoleLog $LogPath "      Partition #$($part.Index):"
                     Write-Field 'Type'            (Get-PartitionTypeText $part $gp) 8
                     Write-Field 'Size'            (Format-Size $part.Size) 8
                     Write-Field 'Starting Offset' $offsetText 8
@@ -400,20 +400,20 @@ try {
                     Write-Field 'Flags'           $(if ($flags.Count -gt 0) { $flags -join ', ' } else { '-' }) 8
                 }
             } else {
-                Write-Log "    No partitions found on this disk."
+                Write-ConsoleLog $LogPath "    No partitions found on this disk."
             }
 
-            Write-Log ""
+            Write-ConsoleLog $LogPath ""
         }
     } else {
-        Write-Log "  No disk information available"
+        Write-ConsoleLog $LogPath "  No disk information available"
     }
 } catch {
-    Write-Log "  Error retrieving disk information: $($_.Exception.Message)"
+    Write-ConsoleLog $LogPath "  Error retrieving disk information: $($_.Exception.Message)"
 }
 
 #  Logical drives
-Write-Log "Logical Drives:"
+Write-ConsoleLog $LogPath "Logical Drives:"
 try {
     $localDrives = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType = 3' -ErrorAction Stop | Sort-Object DeviceID)
     $otherDrives = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType <> 3' -ErrorAction SilentlyContinue | Sort-Object DeviceID)
@@ -435,7 +435,7 @@ try {
 
             $header = "  Drive $letter"
             if ($letter -eq $systemDrive) { $header += ' (System Drive)' }
-            Write-Log $header
+            Write-ConsoleLog $LogPath $header
             Write-Field 'Type'         (Get-DriveTypeText $drive.DriveType)
             Write-Field 'Label'        $(if ($drive.VolumeName) { $drive.VolumeName } else { '(none)' })
             Write-Field 'Volume Serial' (Get-Value $drive.VolumeSerialNumber)
@@ -499,34 +499,34 @@ try {
                 Write-Field 'Capacity' 'N/A'
             }
 
-            Write-Log ""
+            Write-ConsoleLog $LogPath ""
         }
     } else {
-        Write-Log "  No local drive information available"
-        Write-Log ""
+        Write-ConsoleLog $LogPath "  No local drive information available"
+        Write-ConsoleLog $LogPath ""
     }
 
     # Removable / network / optical drives (not included in totals)
     if ($otherDrives.Count -gt 0) {
-        Write-Log "Other Drives (not included in totals):"
+        Write-ConsoleLog $LogPath "Other Drives (not included in totals):"
         foreach ($drive in $otherDrives) {
             $cap = if ($drive.Size -gt 0) { Format-Size $drive.Size } else { 'N/A' }
-            Write-Log "  Drive $($drive.DeviceID)"
+            Write-ConsoleLog $LogPath "  Drive $($drive.DeviceID)"
             Write-Field 'Type'        (Get-DriveTypeText $drive.DriveType)
             Write-Field 'File System' (Get-Value $drive.FileSystem)
             Write-Field 'Capacity'    $cap
             if ($drive.DriveType -eq 4 -and $drive.ProviderName) {
                 Write-Field 'Path' $drive.ProviderName
             }
-            Write-Log ""
+            Write-ConsoleLog $LogPath ""
         }
     }
 } catch {
-    Write-Log "  Error retrieving logical drive information: $($_.Exception.Message)"
+    Write-ConsoleLog $LogPath "  Error retrieving logical drive information: $($_.Exception.Message)"
 }
 
 #  Storage controllers (AHCI / RAID / NVMe)
-Write-Log "Storage Controllers:"
+Write-ConsoleLog $LogPath "Storage Controllers:"
 $raidControllers = @()
 try {
     $controllers = @()
@@ -537,33 +537,33 @@ try {
         foreach ($c in $controllers) {
             $mode = Get-ControllerModeText "$($c.Name) $($c.Caption)"
             if ($mode -eq 'RAID') { $raidControllers += $c.Name }
-            Write-Log "  Controller #${i}:"
+            Write-ConsoleLog $LogPath "  Controller #${i}:"
             Write-Field 'Name'         (Get-Value $c.Name)
             Write-Field 'Manufacturer' (Get-Value $c.Manufacturer)
             Write-Field 'Mode'         $mode
             Write-Field 'Status'       (Get-Value $c.Status)
-            Write-Log ""
+            Write-ConsoleLog $LogPath ""
             $i++
         }
     } else {
-        Write-Log "  No controller information available"
-        Write-Log ""
+        Write-ConsoleLog $LogPath "  No controller information available"
+        Write-ConsoleLog $LogPath ""
     }
 } catch {
-    Write-Log "  Error retrieving controller information: $($_.Exception.Message)"
+    Write-ConsoleLog $LogPath "  Error retrieving controller information: $($_.Exception.Message)"
 }
 
-Write-Log "Storage Settings:"
+Write-ConsoleLog $LogPath "Storage Settings:"
 Write-Field 'TRIM (DisableDeleteNotify)' $trimText 2
-Write-Log ""
+Write-ConsoleLog $LogPath ""
 
 #  Storage Spaces and RAID
-Write-Log "Storage Spaces / Pools:"
+Write-ConsoleLog $LogPath "Storage Spaces / Pools:"
 try {
     $pools = @(Get-StoragePool -ErrorAction Stop | Where-Object { -not $_.IsPrimordial })
     if ($pools.Count -gt 0) {
         foreach ($pool in $pools) {
-            Write-Log "  Pool: $($pool.FriendlyName)"
+            Write-ConsoleLog $LogPath "  Pool: $($pool.FriendlyName)"
             Write-Field 'Health Status'      (Get-Value $pool.HealthStatus)
             Write-Field 'Operational Status' ((@($pool.OperationalStatus) | ForEach-Object { "$_" }) -join ', ')
             Write-Field 'Read-Only'          (Get-YesNo $pool.IsReadOnly)
@@ -573,23 +573,23 @@ try {
                 $members = @(Get-PhysicalDisk -StoragePool $pool -ErrorAction Stop | ForEach-Object { $_.FriendlyName })
                 Write-Field 'Member Disks' $(if ($members.Count -gt 0) { $members -join ', ' } else { 'N/A' })
             } catch { }
-            Write-Log ""
+            Write-ConsoleLog $LogPath ""
         }
     } else {
-        Write-Log "  No Storage Spaces pools found"
-        Write-Log ""
+        Write-ConsoleLog $LogPath "  No Storage Spaces pools found"
+        Write-ConsoleLog $LogPath ""
     }
 } catch {
-    Write-Log "  Storage Spaces information unavailable: $($_.Exception.Message)"
-    Write-Log ""
+    Write-ConsoleLog $LogPath "  Storage Spaces information unavailable: $($_.Exception.Message)"
+    Write-ConsoleLog $LogPath ""
 }
 
-Write-Log "Virtual Disks / RAID:"
+Write-ConsoleLog $LogPath "Virtual Disks / RAID:"
 try {
     $vdisks = @(Get-VirtualDisk -ErrorAction Stop)
     if ($vdisks.Count -gt 0) {
         foreach ($vd in $vdisks) {
-            Write-Log "  Virtual Disk: $($vd.FriendlyName)"
+            Write-ConsoleLog $LogPath "  Virtual Disk: $($vd.FriendlyName)"
             Write-Field 'Resiliency (RAID)'  (Get-Value $vd.ResiliencySettingName)
             Write-Field 'Data Copies'        (Get-Value $vd.NumberOfDataCopies)
             Write-Field 'Provisioning'       (Get-Value $vd.ProvisioningType)
@@ -597,17 +597,17 @@ try {
             Write-Field 'Operational Status' ((@($vd.OperationalStatus) | ForEach-Object { "$_" }) -join ', ')
             Write-Field 'Size'               (Format-Size $vd.Size)
             Write-Field 'Footprint on Pool'  (Format-Size $vd.FootprintOnPool)
-            Write-Log ""
+            Write-ConsoleLog $LogPath ""
         }
     } else {
-        Write-Log "  No Storage Spaces virtual disks found"
+        Write-ConsoleLog $LogPath "  No Storage Spaces virtual disks found"
     }
 } catch {
-    Write-Log "  Virtual disk information unavailable: $($_.Exception.Message)"
+    Write-ConsoleLog $LogPath "  Virtual disk information unavailable: $($_.Exception.Message)"
 }
 if ($raidControllers.Count -gt 0) {
-    Write-Log "  RAID-capable controller(s) detected: $($raidControllers -join '; ')"
-    Write-Log "  (Array type and state are managed by the controller vendor tool.)"
+    Write-ConsoleLog $LogPath "  RAID-capable controller(s) detected: $($raidControllers -join '; ')"
+    Write-ConsoleLog $LogPath "  (Array type and state are managed by the controller vendor tool.)"
 } else {
-    Write-Log "  No hardware/firmware RAID controller detected"
+    Write-ConsoleLog $LogPath "  No hardware/firmware RAID controller detected"
 }

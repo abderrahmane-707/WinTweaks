@@ -3,6 +3,9 @@ param (
     [string[]]$TestHosts = @("google.com", "cloudflare.com", "microsoft.com", "facebook.com")
 )
 
+# Load shared functions
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
+
 # Check for working IPv6 connectivity
 $hasGlobalIPv6 = $false
 

@@ -1,3 +1,6 @@
+# Load shared functions
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
+
 # Official template GUID for Ultimate Performance
 $ultimateTemplateGUID = "e9a42b02-d5df-448d-aa00-03f14749eb61"
 $planName = "Ultimate Performance"

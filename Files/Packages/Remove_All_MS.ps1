@@ -1,6 +1,9 @@
 [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
 param ()
 
+# Load shared functions
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
+
 # Exact package names (case-insensitive exact match)
 $ExactNames = @(
     'Microsoft.BingFinance', 'Microsoft.BingNews', 'Microsoft.BingSports',

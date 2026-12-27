@@ -1,3 +1,6 @@
+# Load shared functions
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
+
 # Download Chocolatey
 Invoke-RestMethod https://community.chocolatey.org/install.ps1 | Invoke-Expression
 

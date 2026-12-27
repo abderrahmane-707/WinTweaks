@@ -3,7 +3,7 @@ param (
     [string]$LogPath
 )
 
-. "$PSScriptRoot\..\Common\Logger.ps1"
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
 
 # Return "N/A" for empty values
 function Get-Value {
@@ -49,6 +49,14 @@ function Convert-RegString {
         return ($s -replace "`0", '').Trim()
     }
     return "$Value".Trim()
+}
+
+function Get-OptionalProperty {
+    param ($Object, [string]$Name)
+    if ($null -eq $Object) { return $null }
+    $prop = $Object.PSObject.Properties[$Name]
+    if ($prop) { return $prop.Value }
+    return $null
 }
 
 # Read a property from Get-PnpDeviceProperty without aborting the script on failure
@@ -202,14 +210,16 @@ function Get-DirectXAdapters {
 
     foreach ($k in $keys) {
         $p = Get-ItemProperty -Path $k.PSPath -ErrorAction SilentlyContinue
-        if (-not $p -or -not $p.Description) { continue }
+        if (-not $p -or -not (Get-OptionalProperty $p 'Description')) { continue }
+        $vendorId = Get-OptionalProperty $p 'VendorId'
+        $deviceId = Get-OptionalProperty $p 'DeviceId'
         $list += [PSCustomObject]@{
-            Description          = "$($p.Description)".Trim()
-            VendorId             = if ($null -ne $p.VendorId) { '{0:X4}' -f [int]$p.VendorId } else { $null }
-            DeviceId             = if ($null -ne $p.DeviceId) { '{0:X4}' -f [int]$p.DeviceId } else { $null }
-            DedicatedVideoMemory = $p.DedicatedVideoMemory
-            SharedSystemMemory   = $p.SharedSystemMemory
-            MaxD3D12FeatureLevel = $p.MaxD3D12FeatureLevel
+            Description          = "$(Get-OptionalProperty $p 'Description')".Trim()
+            VendorId             = if ($null -ne $vendorId) { '{0:X4}' -f [int]$vendorId } else { $null }
+            DeviceId             = if ($null -ne $deviceId) { '{0:X4}' -f [int]$deviceId } else { $null }
+            DedicatedVideoMemory = Get-OptionalProperty $p 'DedicatedVideoMemory'
+            SharedSystemMemory   = Get-OptionalProperty $p 'SharedSystemMemory'
+            MaxD3D12FeatureLevel = Get-OptionalProperty $p 'MaxD3D12FeatureLevel'
         }
     }
     return $list
@@ -318,7 +328,7 @@ function Get-MonitorInfo {
         $ids    = @(Get-CimInstance -Namespace 'root\wmi' -ClassName WmiMonitorID -ErrorAction Stop)
         $params = @(Get-CimInstance -Namespace 'root\wmi' -ClassName WmiMonitorBasicDisplayParams -ErrorAction SilentlyContinue)
     } catch {
-        Write-Log "Unable to query WmiMonitorID: $($_.Exception.Message)"
+        Write-ConsoleLog $LogPath "Unable to query WmiMonitorID: $($_.Exception.Message)"
         return @()
     }
 
@@ -356,14 +366,14 @@ function Get-GPUInfo {
     try {
         $gpus = @(Get-CimInstance -ClassName Win32_VideoController -ErrorAction Stop)
     } catch {
-        Write-Log "Unable to query Win32_VideoController: $($_.Exception.Message)"
+        Write-ConsoleLog $LogPath "Unable to query Win32_VideoController: $($_.Exception.Message)"
         return @()
     }
 
     try {
         $drivers = @(Get-CimInstance -ClassName Win32_PnPSignedDriver -Filter "DeviceClass = 'DISPLAY'" -ErrorAction Stop)
     } catch {
-        Write-Log "Unable to query Win32_PnPSignedDriver: $($_.Exception.Message)"
+        Write-ConsoleLog $LogPath "Unable to query Win32_PnPSignedDriver: $($_.Exception.Message)"
         $drivers = @()
     }
 
@@ -497,24 +507,24 @@ $sysInfo = [PSCustomObject]@{
 if ($gpuInfo.Count -gt 0) {
     $i = 1
     foreach ($g in $gpuInfo) {
-        Write-Log "GPU #$i - $($g.Name)"
+        Write-ConsoleLog $LogPath "GPU #$i - $($g.Name)"
 
-        Write-Log "  Basic Information:"
-        Write-Log "    Name:                    $($g.Name)"
-        Write-Log "    Type:                    $($g.Type)"
-        Write-Log "    Primary Adapter:         $($g.IsPrimary)"
-        Write-Log "    Display Output Active:   $($g.DisplayActive)"
-        Write-Log "    Video Processor:         $($g.VideoProcessor)"
-        Write-Log "    Manufacturer:            $($g.AdapterCompatibility)"
-        Write-Log "    Status:                  $($g.Status)"
-        Write-Log "    Device Error Code:       $($g.ErrorCode)"
+        Write-ConsoleLog $LogPath "  Basic Information:"
+        Write-ConsoleLog $LogPath "    Name:                    $($g.Name)"
+        Write-ConsoleLog $LogPath "    Type:                    $($g.Type)"
+        Write-ConsoleLog $LogPath "    Primary Adapter:         $($g.IsPrimary)"
+        Write-ConsoleLog $LogPath "    Display Output Active:   $($g.DisplayActive)"
+        Write-ConsoleLog $LogPath "    Video Processor:         $($g.VideoProcessor)"
+        Write-ConsoleLog $LogPath "    Manufacturer:            $($g.AdapterCompatibility)"
+        Write-ConsoleLog $LogPath "    Status:                  $($g.Status)"
+        Write-ConsoleLog $LogPath "    Device Error Code:       $($g.ErrorCode)"
 
-        Write-Log ""
-        Write-Log "  Hardware Identifiers:"
-        Write-Log "    Vendor ID:               $($g.VendorId) ($($g.VendorName))"
-        Write-Log "    Device ID (hex):         $($g.DeviceIdHex)"
-        Write-Log "    Subsystem ID:            $($g.SubsystemId)"
-        Write-Log "    PCI Location:            $($g.PciLocation)"
+        Write-ConsoleLog $LogPath ""
+        Write-ConsoleLog $LogPath "  Hardware Identifiers:"
+        Write-ConsoleLog $LogPath "    Vendor ID:               $($g.VendorId) ($($g.VendorName))"
+        Write-ConsoleLog $LogPath "    Device ID (hex):         $($g.DeviceIdHex)"
+        Write-ConsoleLog $LogPath "    Subsystem ID:            $($g.SubsystemId)"
+        Write-ConsoleLog $LogPath "    PCI Location:            $($g.PciLocation)"
         $hwExtra = [ordered]@{
             'Chip Type:      ' = $g.ChipType
             'DAC Type:       ' = $g.DacType
@@ -523,83 +533,83 @@ if ($gpuInfo.Count -gt 0) {
         }
         $hwReported = @($hwExtra.GetEnumerator() | Where-Object { $_.Value -ne 'N/A' })
         if ($hwReported.Count -gt 0) {
-            foreach ($item in $hwReported) { Write-Log "    $($item.Key)         $($item.Value)" }
+            foreach ($item in $hwReported) { Write-ConsoleLog $LogPath "    $($item.Key)         $($item.Value)" }
         } else {
-            Write-Log "    Chip/DAC/VBIOS:          (not reported by driver)"
+            Write-ConsoleLog $LogPath "    Chip/DAC/VBIOS:          (not reported by driver)"
         }
 
-        Write-Log ""
-        Write-Log "  Memory & Display:"
-        Write-Log "    Adapter RAM (dedicated): $($g.AdapterRAM)"
-        Write-Log "    Shared System Memory:    $($g.SharedMemory)"
-        Write-Log "    Current Resolution:      $($g.CurrentResolution)"
-        Write-Log "    Refresh Rate:            $($g.RefreshRate)"
-        Write-Log "    Max Refresh Rate:        $($g.MaxRefreshRate)"
-        Write-Log "    Color Depth:             $($g.BitsPerPixel)"
+        Write-ConsoleLog $LogPath ""
+        Write-ConsoleLog $LogPath "  Memory & Display:"
+        Write-ConsoleLog $LogPath "    Adapter RAM (dedicated): $($g.AdapterRAM)"
+        Write-ConsoleLog $LogPath "    Shared System Memory:    $($g.SharedMemory)"
+        Write-ConsoleLog $LogPath "    Current Resolution:      $($g.CurrentResolution)"
+        Write-ConsoleLog $LogPath "    Refresh Rate:            $($g.RefreshRate)"
+        Write-ConsoleLog $LogPath "    Max Refresh Rate:        $($g.MaxRefreshRate)"
+        Write-ConsoleLog $LogPath "    Color Depth:             $($g.BitsPerPixel)"
 
-        Write-Log ""
-        Write-Log "  Driver Details:"
-        Write-Log "    Driver Version:          $($g.DriverVersion)"
-        Write-Log "    Driver Date:             $($g.DriverDate)"
-        Write-Log "    Driver Install Date:     $($g.DriverInstallDate)"
-        Write-Log "    Driver Provider:         $($g.DriverProvider)"
-        Write-Log "    Signature Status:        $($g.DriverSigned)"
-        Write-Log "    Signer:                  $($g.DriverSigner)"
-        Write-Log "    INF Name:                $($g.InfName)"
-        Write-Log "    Max D3D12 Feature Level: $($g.MaxFeatureLevel)"
-        Write-Log "    OpenGL Driver:           $(if ($g.OpenGLDriver -eq 'N/A') { '(not reported by driver)' } else { $g.OpenGLDriver })"
-        Write-Log "    Device ID:               $($g.Index)"
+        Write-ConsoleLog $LogPath ""
+        Write-ConsoleLog $LogPath "  Driver Details:"
+        Write-ConsoleLog $LogPath "    Driver Version:          $($g.DriverVersion)"
+        Write-ConsoleLog $LogPath "    Driver Date:             $($g.DriverDate)"
+        Write-ConsoleLog $LogPath "    Driver Install Date:     $($g.DriverInstallDate)"
+        Write-ConsoleLog $LogPath "    Driver Provider:         $($g.DriverProvider)"
+        Write-ConsoleLog $LogPath "    Signature Status:        $($g.DriverSigned)"
+        Write-ConsoleLog $LogPath "    Signer:                  $($g.DriverSigner)"
+        Write-ConsoleLog $LogPath "    INF Name:                $($g.InfName)"
+        Write-ConsoleLog $LogPath "    Max D3D12 Feature Level: $($g.MaxFeatureLevel)"
+        Write-ConsoleLog $LogPath "    OpenGL Driver:           $(if ($g.OpenGLDriver -eq 'N/A') { '(not reported by driver)' } else { $g.OpenGLDriver })"
+        Write-ConsoleLog $LogPath "    Device ID:               $($g.Index)"
 
         if ($g.Name -match 'Microsoft Basic Display') {
-            Write-Log ""
-            Write-Log "  Warning: generic Microsoft driver in use; the vendor GPU driver is not installed"
+            Write-ConsoleLog $LogPath ""
+            Write-ConsoleLog $LogPath "  Warning: generic Microsoft driver in use; the vendor GPU driver is not installed"
         }
         if ($null -ne $g.ErrorCodeRaw -and [int]$g.ErrorCodeRaw -ne 0) {
-            Write-Log ""
-            Write-Log "  Warning: device reports problem - $($g.ErrorCode)"
+            Write-ConsoleLog $LogPath ""
+            Write-ConsoleLog $LogPath "  Warning: device reports problem - $($g.ErrorCode)"
         }
         if ($g.DriverSigned -eq 'Not signed') {
-            Write-Log ""
-            Write-Log "  Warning: the display driver is not digitally signed"
+            Write-ConsoleLog $LogPath ""
+            Write-ConsoleLog $LogPath "  Warning: the display driver is not digitally signed"
         }
 
-        Write-Log ""
+        Write-ConsoleLog $LogPath ""
         $i++
     }
 
-    Write-Log "System Graphics Details:"
-    Write-Log "  DirectX Version:               $($sysInfo.DirectXVersion)"
-    Write-Log "  DirectX Registry Version:      $($sysInfo.DirectXRegistry) (legacy value, does not reflect DX12)"
-    Write-Log "  HW-Accelerated GPU Scheduling: $($sysInfo.HwScheduling)"
-    Write-Log "  VRR in Windowed Games:         $($sysInfo.VrrWindowedGames)"
-    Write-Log "  Hybrid Graphics:               $($sysInfo.HybridGraphics)"
+    Write-ConsoleLog $LogPath "System Graphics Details:"
+    Write-ConsoleLog $LogPath "  DirectX Version:               $($sysInfo.DirectXVersion)"
+    Write-ConsoleLog $LogPath "  DirectX Registry Version:      $($sysInfo.DirectXRegistry) (legacy value, does not reflect DX12)"
+    Write-ConsoleLog $LogPath "  HW-Accelerated GPU Scheduling: $($sysInfo.HwScheduling)"
+    Write-ConsoleLog $LogPath "  VRR in Windowed Games:         $($sysInfo.VrrWindowedGames)"
+    Write-ConsoleLog $LogPath "  Hybrid Graphics:               $($sysInfo.HybridGraphics)"
 
-    Write-Log ""
-    Write-Log "Graphics APIs:"
+    Write-ConsoleLog $LogPath ""
+    Write-ConsoleLog $LogPath "Graphics APIs:"
     $vk = $sysInfo.Vulkan
-    Write-Log "  Vulkan Loader:           $(if ($vk.LoaderPresent) { "Present (v$($vk.LoaderVersion))" } else { 'Not found' })"
-    Write-Log "  Vulkan Driver Manifests: $(if ($vk.Drivers.Count -gt 0) { $vk.Drivers -join '; ' } else { 'N/A' })"
+    Write-ConsoleLog $LogPath "  Vulkan Loader:           $(if ($vk.LoaderPresent) { "Present (v$($vk.LoaderVersion))" } else { 'Not found' })"
+    Write-ConsoleLog $LogPath "  Vulkan Driver Manifests: $(if ($vk.Drivers.Count -gt 0) { $vk.Drivers -join '; ' } else { 'N/A' })"
     $cp = $sysInfo.Compute
-    Write-Log "  CUDA:                    $(if ($cp.CudaAvailable) { "Available (nvcuda.dll $($cp.CudaDriverDll))" } else { 'Not available' })"
-    Write-Log "  OpenCL:                  $(if ($cp.OpenCLAvailable) { "Available (loader $($cp.OpenCLLoader))" } else { 'Not available' })"
-    Write-Log "  OpenCL Vendors:          $(if ($cp.OpenCLVendors.Count -gt 0) { $cp.OpenCLVendors -join '; ' } else { 'N/A' })"
+    Write-ConsoleLog $LogPath "  CUDA:                    $(if ($cp.CudaAvailable) { "Available (nvcuda.dll $($cp.CudaDriverDll))" } else { 'Not available' })"
+    Write-ConsoleLog $LogPath "  OpenCL:                  $(if ($cp.OpenCLAvailable) { "Available (loader $($cp.OpenCLLoader))" } else { 'Not available' })"
+    Write-ConsoleLog $LogPath "  OpenCL Vendors:          $(if ($cp.OpenCLVendors.Count -gt 0) { $cp.OpenCLVendors -join '; ' } else { 'N/A' })"
 
-    Write-Log ""
-    Write-Log "Connected Monitors ($($sysInfo.Monitors.Count)):"
+    Write-ConsoleLog $LogPath ""
+    Write-ConsoleLog $LogPath "Connected Monitors ($($sysInfo.Monitors.Count)):"
     if ($sysInfo.Monitors.Count -gt 0) {
         $m = 1
         foreach ($mon in $sysInfo.Monitors) {
-            Write-Log "  Monitor #$m - $($mon.Name)"
-            Write-Log "    Manufacturer:          $($mon.Manufacturer)"
-            Write-Log "    Product Code:          $($mon.ProductCode)"
-            Write-Log "    Serial:                $($mon.Serial)"
-            Write-Log "    Year of Manufacture:   $($mon.YearOfManufacture)"
-            Write-Log "    Size:                  $($mon.Size)"
+            Write-ConsoleLog $LogPath "  Monitor #$m - $($mon.Name)"
+            Write-ConsoleLog $LogPath "    Manufacturer:          $($mon.Manufacturer)"
+            Write-ConsoleLog $LogPath "    Product Code:          $($mon.ProductCode)"
+            Write-ConsoleLog $LogPath "    Serial:                $($mon.Serial)"
+            Write-ConsoleLog $LogPath "    Year of Manufacture:   $($mon.YearOfManufacture)"
+            Write-ConsoleLog $LogPath "    Size:                  $($mon.Size)"
             $m++
         }
     } else {
-        Write-Log "  No monitor information available"
+        Write-ConsoleLog $LogPath "  No monitor information available"
     }
 } else {
-    Write-Log "No GPU information found on this system."
+    Write-ConsoleLog $LogPath "No GPU information found on this system."
 }

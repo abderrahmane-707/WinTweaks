@@ -5,7 +5,7 @@ param (
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-. "$PSScriptRoot\..\Common\Logger.ps1"
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
 
 $LogPath = $PassedLogPath
 
@@ -62,7 +62,7 @@ function Get-LastConnectedMap {
     return $map
 }
 
-Write-Log "Saved networks and their passwords:"
+Write-ConsoleLog $LogPath "Saved networks and their passwords:"
 
 # Enumerate saved Wi-Fi profiles
 $profiles = netsh wlan show profiles |
@@ -70,7 +70,7 @@ $profiles = netsh wlan show profiles |
     ForEach-Object { $matches[1].Trim() }
 
 if (-not $profiles) {
-    Write-Log "No Wi-Fi profiles found"
+    Write-ConsoleLog $LogPath "No Wi-Fi profiles found"
     exit
 }
 
@@ -108,9 +108,9 @@ foreach ($profileName in $profiles) {
     }
 
     # Display and Log profile information
-    Write-Log "`nSSID:            $ssid"
-    Write-Log " Authentication: $auth"
-    Write-Log " Cipher:         $cipher"
-    Write-Log " Password:       $password"
-    Write-Log " Last Connected: $lastConnectedStr"
+    Write-ConsoleLog $LogPath "`nSSID:            $ssid"
+    Write-ConsoleLog $LogPath " Authentication: $auth"
+    Write-ConsoleLog $LogPath " Cipher:         $cipher"
+    Write-ConsoleLog $LogPath " Password:       $password"
+    Write-ConsoleLog $LogPath " Last Connected: $lastConnectedStr"
 }

@@ -1,0 +1,5 @@
+Windows Registry Editor Version 5.00
+
+; Set the hardware clock to local time
+[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\TimeZoneInformation]
+"RealTimeIsUniversal"=-

@@ -1,0 +1,8 @@
+Windows Registry Editor Version 5.00
+
+; Show the shortcut arrow overlay
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Shell Icons]
+"29"=-
+
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer]
+"link"=-

@@ -3,10 +3,10 @@ param (
     [string]$LogPath
 )
 
-. "$PSScriptRoot\..\Common\Logger.ps1"
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
 
 try {
-    Write-Log "Installed Programs:"
+    Write-ConsoleLog $LogPath "Installed Programs:"
     $registryPaths = @(
         'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*'
         'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
@@ -55,13 +55,13 @@ try {
 
     if ($installed.Count -gt 0) {
         $installedTable = $installed | Format-Table -AutoSize | Out-String
-        Write-Log $installedTable
+        Write-ConsoleLog $LogPath $installedTable
 
-        Write-Log "Total installed programs: $($installed.Count)"
+        Write-ConsoleLog $LogPath "Total installed programs: $($installed.Count)"
     } else {
-        Write-Log "No installed programs found in registry"
+        Write-ConsoleLog $LogPath "No installed programs found in registry"
     }
 }
 catch {
-    Write-Log "Error while enumerating installed programs: $_"
+    Write-ConsoleLog $LogPath "Error while enumerating installed programs: $_"
 }

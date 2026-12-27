@@ -5,7 +5,7 @@ param (
     [string]$ExportPath
 )
 
-. "$PSScriptRoot\..\Common\Logger.ps1"
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
 
 # Helper to display Wi-Fi network details consistently
 function DisplayNetworkInfo {
@@ -13,12 +13,12 @@ function DisplayNetworkInfo {
         [string]$ssid,
         [hashtable]$info
     )
-    Write-Log "`n SSID/Network Name: $ssid"
-    if ($info["Signal"])        { Write-Log "  Signal Strength: $($info["Signal"])%" }
-    if ($info["Channel"])       { Write-Log "  Channel: $($info["Channel"])" }
-    if ($info["RadioType"])     { Write-Log "  Radio Type: $($info["RadioType"])" }
-    if ($info["Authentication"]){ Write-Log "  Authentication: $($info["Authentication"])" }
-    if ($info["Cipher"])        { Write-Log "  Cipher: $($info["Cipher"])" }
+    Write-ConsoleLog $LogPath "`n SSID/Network Name: $ssid"
+    if ($info["Signal"])        { Write-ConsoleLog $LogPath "  Signal Strength: $($info["Signal"])%" }
+    if ($info["Channel"])       { Write-ConsoleLog $LogPath "  Channel: $($info["Channel"])" }
+    if ($info["RadioType"])     { Write-ConsoleLog $LogPath "  Radio Type: $($info["RadioType"])" }
+    if ($info["Authentication"]){ Write-ConsoleLog $LogPath "  Authentication: $($info["Authentication"])" }
+    if ($info["Cipher"])        { Write-ConsoleLog $LogPath "  Cipher: $($info["Cipher"])" }
 }
 
 # Pre-cache process names for rapid lookup during port enumeration
@@ -28,8 +28,8 @@ $ProcessMap["0"] = "System Idle Process"
 $ProcessMap["4"] = "System"
 
 # Current user context
-Write-Log "Username: $env:USERNAME"
-Write-Log "Domain: $env:USERDOMAIN"
+Write-ConsoleLog $LogPath "Username: $env:USERNAME"
+Write-ConsoleLog $LogPath "Domain: $env:USERDOMAIN"
 
 $defaultRoute = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue |
     Sort-Object RouteMetric |
@@ -38,27 +38,27 @@ $defaultRoute = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction Silentl
 $defaultGateway = $defaultRoute.NextHop
 
 # Basic internet connectivity test via the default gateway
-Write-Log "`nConnection tests:"
+Write-ConsoleLog $LogPath "`nConnection tests:"
 $pingTarget = if ($defaultGateway) { $defaultGateway } else { "8.8.8.8" }
 $isConnected = Test-Connection -ComputerName $pingTarget -Count 3 -Quiet -ErrorAction SilentlyContinue
 if ($isConnected) {
-    Write-Log " Connected"
+    Write-ConsoleLog $LogPath " Connected"
 } else {
-    Write-Log " Disconnected"
+    Write-ConsoleLog $LogPath " Disconnected"
 }
 
 # Default gateway
-Write-Log "`nDefault Gateway Address:"
+Write-ConsoleLog $LogPath "`nDefault Gateway Address:"
 if ($defaultGateway) {
-    Write-Log " $defaultGateway"
+    Write-ConsoleLog $LogPath " $defaultGateway"
 } else {
-    Write-Log " Not found"
+    Write-ConsoleLog $LogPath " Not found"
 }
 
 # Public IP Address & GeoIP lookup
-Write-Log "`nPublic IP Address (WAN):"
+Write-ConsoleLog $LogPath "`nPublic IP Address (WAN):"
 if (-not $isConnected) {
-    Write-Log " Skipped (no internet connectivity detected)"
+    Write-ConsoleLog $LogPath " Skipped (no internet connectivity detected)"
 }
 else {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -68,27 +68,27 @@ else {
         $publicIP = Invoke-RestMethod -Uri 'https://api.ipify.org?format=json' -TimeoutSec 5 -ErrorAction Stop
     }
     catch {
-        Write-Log " Could not retrieve public IP address: $($_.Exception.Message)"
+        Write-ConsoleLog $LogPath " Could not retrieve public IP address: $($_.Exception.Message)"
     }
 
     if ($publicIP -and $publicIP.ip) {
-        Write-Log " IP Address: $($publicIP.ip)"
+        Write-ConsoleLog $LogPath " IP Address: $($publicIP.ip)"
         try {
             $geoInfo = Invoke-RestMethod -Uri "http://ip-api.com/json/$($publicIP.ip)" -TimeoutSec 5 -ErrorAction Stop
             if ($geoInfo) {
-                Write-Log " Country: $($geoInfo.country)"
-                Write-Log " City: $($geoInfo.city)"
-                Write-Log " ISP: $($geoInfo.isp)"
-                Write-Log " Timezone: $($geoInfo.timezone)"
+                Write-ConsoleLog $LogPath " Country: $($geoInfo.country)"
+                Write-ConsoleLog $LogPath " City: $($geoInfo.city)"
+                Write-ConsoleLog $LogPath " ISP: $($geoInfo.isp)"
+                Write-ConsoleLog $LogPath " Timezone: $($geoInfo.timezone)"
             }
         } catch {
-            Write-Log " Could not retrieve geographic information: $($_.Exception.Message)"
+            Write-ConsoleLog $LogPath " Could not retrieve geographic information: $($_.Exception.Message)"
         }
     }
 }
 
 # Active Network Adapters
-Write-Log "`nActive Network Adapters:"
+Write-ConsoleLog $LogPath "`nActive Network Adapters:"
 
 $allAdapterConfigs = Get-CimInstance Win32_NetworkAdapterConfiguration
 
@@ -126,17 +126,17 @@ Get-CimInstance Win32_NetworkAdapter | Where-Object { $_.NetConnectionStatus -eq
         }
     }
 
-    Write-Log " Adapter Name: $($_.Name)"
-    Write-Log "  Type: $type"
-    Write-Log "  Speed: $speedText"
-    Write-Log "  DNS Servers: $dnsServers"
-    Write-Log "  Local IP Address (LAN): $ipAddress"
-    Write-Log "  MAC Address: $($_.MACAddress)"
-    Write-Log ""
+    Write-ConsoleLog $LogPath " Adapter Name: $($_.Name)"
+    Write-ConsoleLog $LogPath "  Type: $type"
+    Write-ConsoleLog $LogPath "  Speed: $speedText"
+    Write-ConsoleLog $LogPath "  DNS Servers: $dnsServers"
+    Write-ConsoleLog $LogPath "  Local IP Address (LAN): $ipAddress"
+    Write-ConsoleLog $LogPath "  MAC Address: $($_.MACAddress)"
+    Write-ConsoleLog $LogPath ""
 }
 
 # Check and display IPv6 status
-Write-Log "IPv6 Status:"
+Write-ConsoleLog $LogPath "IPv6 Status:"
 $ipv6Addresses = Get-NetIPAddress -AddressFamily IPv6 -ErrorAction SilentlyContinue |
     Where-Object {
         $_.IPAddress -notlike 'fe80*' -and
@@ -151,17 +151,17 @@ $ipv6Addresses = Get-NetIPAddress -AddressFamily IPv6 -ErrorAction SilentlyConti
     }
 
 if ($ipv6Addresses) {
-    Write-Log " Active"
+    Write-ConsoleLog $LogPath " Active"
     $ipv6Addresses | Select-Object -First 3 | ForEach-Object {
-        Write-Log "   $($_.IPAddress) [$($_.InterfaceAlias)]"
+        Write-ConsoleLog $LogPath "   $($_.IPAddress) [$($_.InterfaceAlias)]"
     }
-    if ($ipv6Addresses.Count -gt 3) { Write-Log " $($ipv6Addresses.Count - 3) more" }
+    if ($ipv6Addresses.Count -gt 3) { Write-ConsoleLog $LogPath " $($ipv6Addresses.Count - 3) more" }
 } else {
-    Write-Log " Inactive or not configured"
+    Write-ConsoleLog $LogPath " Inactive or not configured"
 }
 
 # Active TCP Connections
-Write-Log "`nActive TCP Connections:"
+Write-ConsoleLog $LogPath "`nActive TCP Connections:"
 $connections = Get-NetTCPConnection -State Established -ErrorAction SilentlyContinue
 if ($connections) {
     $tcpTable = $connections | Sort-Object LocalPort | ForEach-Object {
@@ -175,13 +175,13 @@ if ($connections) {
         }
     } | Format-Table -AutoSize | Out-String
 
-    Write-Log $tcpTable
+    Write-ConsoleLog $LogPath $tcpTable
 } else {
-    Write-Log " No established connections found"
+    Write-ConsoleLog $LogPath " No established connections found"
 }
 
 # Listening TCP & UDP Ports
-Write-Log "`nListening Ports (TCP/UDP):"
+Write-ConsoleLog $LogPath "`nListening Ports (TCP/UDP):"
 
 $listeningPorts = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Select-Object LocalPort, OwningProcess -Unique | Sort-Object LocalPort
 $udpPorts = Get-NetUDPEndpoint -ErrorAction SilentlyContinue | Select-Object LocalPort, OwningProcess -Unique | Sort-Object LocalPort
@@ -212,51 +212,51 @@ if ($udpPorts) {
 
 if ($combinedPorts.Count -gt 0) {
     $portsTable = $combinedPorts | Sort-Object Protocol, Port | Format-Table -AutoSize | Out-String
-    Write-Log $portsTable
+    Write-ConsoleLog $LogPath $portsTable
 } else {
-    Write-Log " No listening TCP or UDP ports found"
+    Write-ConsoleLog $LogPath " No listening TCP or UDP ports found"
 }
 
 # Firewall Status
-Write-Log "`nFirewall Status:"
+Write-ConsoleLog $LogPath "`nFirewall Status:"
 Get-NetFirewallProfile | ForEach-Object {
     $status = if ($_.Enabled) { 'ENABLED' } else { 'DISABLED' }
-    Write-Log " $($_.Name): $status"
+    Write-ConsoleLog $LogPath " $($_.Name): $status"
 }
 
 # VPN Connections
-Write-Log "`nVPN Connections:"
+Write-ConsoleLog $LogPath "`nVPN Connections:"
 $vpnConnections = Get-VpnConnection -AllUserConnection -ErrorAction SilentlyContinue
 if ($vpnConnections) {
     $vpnTable = $vpnConnections | Format-Table Name, ServerAddress, ConnectionStatus -AutoSize | Out-String
-    Write-Log $vpnTable
+    Write-ConsoleLog $LogPath $vpnTable
 } else {
-    Write-Log " No VPN connections"
+    Write-ConsoleLog $LogPath " No VPN connections"
 }
 
 # Proxy Status
-Write-Log "`nProxy Status:"
+Write-ConsoleLog $LogPath "`nProxy Status:"
 $proxy = netsh winhttp show proxy 2>$null
 if ($proxy -match 'Direct access') {
-    Write-Log " No proxy configured"
+    Write-ConsoleLog $LogPath " No proxy configured"
 } else {
     $proxyLines = $proxy -split "`n" | Where-Object { $_ -match ':' }
-    foreach ($line in $proxyLines) { Write-Log " $($line.Trim())" }
+    foreach ($line in $proxyLines) { Write-ConsoleLog $LogPath " $($line.Trim())" }
 }
 
 # Shared folders (SMB)
-Write-Log "`nShared folders:"
+Write-ConsoleLog $LogPath "`nShared folders:"
 try {
     Get-SmbShare -ErrorAction Stop | ForEach-Object {
         $description = if ($_.Description) { $_.Description } else { 'None' }
-        Write-Log " Share: $($_.Name) | Path: $($_.Path) | Description: $description"
+        Write-ConsoleLog $LogPath " Share: $($_.Name) | Path: $($_.Path) | Description: $description"
     }
 } catch {
-    Write-Log " Could not read SMB shares"
+    Write-ConsoleLog $LogPath " Could not read SMB shares"
 }
 
 # Wi-Fi Networks Scan
-Write-Log "`nAvailable Wi-Fi Networks"
+Write-ConsoleLog $LogPath "`nAvailable Wi-Fi Networks"
 $availableNetworks = netsh wlan show networks mode=bssid 2>$null
 if ($availableNetworks) {
     $currentSSID = ""
@@ -277,5 +277,5 @@ if ($availableNetworks) {
     }
     if ($currentSSID -ne "") { DisplayNetworkInfo -ssid $currentSSID -info $networkInfo }
 } else {
-    Write-Log " No Wi-Fi networks available or no Wi-Fi adapter found"
+    Write-ConsoleLog $LogPath " No Wi-Fi networks available or no Wi-Fi adapter found"
 }

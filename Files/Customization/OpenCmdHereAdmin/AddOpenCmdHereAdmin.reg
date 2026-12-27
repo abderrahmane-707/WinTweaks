@@ -1,0 +1,18 @@
+Windows Registry Editor Version 5.00
+
+; Add 'Open CMD Here (Admin)' to the folder context menu
+[HKEY_CURRENT_USER\Software\Classes\Directory\shell\runas]
+@="Open CMD Here (Admin)"
+"Icon"="cmd.exe,0"
+"HasLUAShield"=""
+
+[HKEY_CURRENT_USER\Software\Classes\Directory\shell\runas\command]
+@="cmd.exe /s /k pushd \"%V\""
+
+[HKEY_CURRENT_USER\Software\Classes\Directory\Background\shell\runas]
+@="Open CMD Here (Admin)"
+"Icon"="cmd.exe,0"
+"HasLUAShield"=""
+
+[HKEY_CURRENT_USER\Software\Classes\Directory\Background\shell\runas\command]
+@="cmd.exe /s /k pushd \"%V\""

@@ -3,7 +3,7 @@ param (
     [string]$LogPath
 )
 
-. "$PSScriptRoot\..\Common\Logger.ps1"
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
 
 # InvariantCulture: avoids Hijri calendar / localized digits on Arabic systems
 function Format-Date {
@@ -28,14 +28,14 @@ function Write-Result {
     )
 
     if ([string]::IsNullOrEmpty($Value)) { $Value = 'n/a' }
-    Write-Log ("  {0,-30}: {1}" -f $Label, $Value) -Level $Level
+    Write-ConsoleLog $LogPath ("  {0,-30}: {1}" -f $Label, $Value)
 }
 
 function Test-NoEventsFound($ErrorRecord) {
     $ErrorRecord.FullyQualifiedErrorId -like '*NoMatchingEventsFound*'
 }
 
-Write-Log "Firewall Status"
+Write-ConsoleLog $LogPath "Firewall Status"
 try {
     foreach ($p in Get-NetFirewallProfile -ErrorAction Stop) {
         # 'Enabled' is a GpoBoolean (True / False / NotConfigured), so compare the text
@@ -49,7 +49,7 @@ try {
     Write-Result -Label 'Firewall' -Value "Unable to query ($($_.Exception.Message))" -Level Warn
 }
 
-Write-Log "`nRemote Desktop"
+Write-ConsoleLog $LogPath "`nRemote Desktop"
 try {
     $rdp = Get-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name fDenyTSConnections -ErrorAction Stop
     if ($rdp.fDenyTSConnections -eq 0) {
@@ -72,29 +72,29 @@ try {
     Write-Result -Label 'RDP' -Value "Unable to check ($($_.Exception.Message))" -Level Warn
 }
 
-Write-Log "`nShared Folders"
+Write-ConsoleLog $LogPath "`nShared Folders"
 try {
     $shares  = @(Get-SmbShare -ErrorAction Stop)
     $custom  = @($shares | Where-Object { -not $_.Special })   # ADMIN$, C$, IPC$ are "Special"
     Write-Result -Label 'Shares (total / custom)' -Value "$($shares.Count) / $($custom.Count)" -Level Info
 
     foreach ($s in $custom) {
-        Write-Log "  Share: $($s.Name)"
-        Write-Log "    Path: $($s.Path)"
-        if ($s.Description) { Write-Log "    Description: $($s.Description)" }
+        Write-ConsoleLog $LogPath "  Share: $($s.Name)"
+        Write-ConsoleLog $LogPath "    Path: $($s.Path)"
+        if ($s.Description) { Write-ConsoleLog $LogPath "    Description: $($s.Description)" }
 
         $open = @(Get-SmbShareAccess -Name $s.Name -ErrorAction SilentlyContinue |
             Where-Object { $_.AccountName -match 'Everyone|ANONYMOUS' -and "$($_.AccessControlType)" -eq 'Allow' -and "$($_.AccessRight)" -in 'Full', 'Change' })
         foreach ($a in $open) {
             Write-Result -Label "  $($s.Name) access" -Value "$($a.AccountName): $($a.AccessRight)" -Level Warn
         }
-        Write-Log ''
+        Write-ConsoleLog $LogPath ''
     }
 } catch {
     Write-Result -Label 'Shares' -Value "Unable to check ($($_.Exception.Message))" -Level Warn
 }
 
-Write-Log "`nLocal Users"
+Write-ConsoleLog $LogPath "`nLocal Users"
 try {
     # Key by SID, not by name: a domain account named "admin" must not
     # be confused with the local account "admin"
@@ -113,11 +113,11 @@ try {
         $sid    = $u.SID.Value
         $groups = if ($groupMembers.ContainsKey($sid)) { $groupMembers[$sid] -join ', ' } else { '' }
 
-        Write-Log "  User: $($u.Name)"
-        Write-Log "    Enabled: $($u.Enabled)"
-        if ($groups) { Write-Log "    Groups: $groups" }
-        Write-Log "    Last logon: $(if ($u.LastLogon) { Format-Date $u.LastLogon } else { 'never' })"
-        Write-Log "    Password last set: $(if ($u.PasswordLastSet) { Format-Date $u.PasswordLastSet } else { 'never' })"
+        Write-ConsoleLog $LogPath "  User: $($u.Name)"
+        Write-ConsoleLog $LogPath "    Enabled: $($u.Enabled)"
+        if ($groups) { Write-ConsoleLog $LogPath "    Groups: $groups" }
+        Write-ConsoleLog $LogPath "    Last logon: $(if ($u.LastLogon) { Format-Date $u.LastLogon } else { 'never' })"
+        Write-ConsoleLog $LogPath "    Password last set: $(if ($u.PasswordLastSet) { Format-Date $u.PasswordLastSet } else { 'never' })"
 
         if ($u.Enabled -and -not $u.PasswordRequired) {
             Write-Result -Label "  $($u.Name)" -Value 'Enabled and password NOT required' -Level Bad
@@ -125,13 +125,13 @@ try {
         if ($u.Enabled -and $sid -like '*-501') {
             Write-Result -Label "  $($u.Name)" -Value 'Built-in Guest account is enabled' -Level Bad
         }
-        Write-Log ''
+        Write-ConsoleLog $LogPath ''
     }
 } catch {
     Write-Result -Label 'Local Users' -Value "Unable to check ($($_.Exception.Message))" -Level Warn
 }
 
-Write-Log "`nUAC Status"
+Write-ConsoleLog $LogPath "`nUAC Status"
 try {
     # Read the whole key: a missing value (e.g. PromptOnSecureDesktop) must not abort the check
     $uac = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -ErrorAction Stop
@@ -162,7 +162,7 @@ try {
     Write-Result -Label 'UAC' -Value "Unable to check ($($_.Exception.Message))" -Level Warn
 }
 
-Write-Log "`nWindows Defender / Antivirus"
+Write-ConsoleLog $LogPath "`nWindows Defender / Antivirus"
 
 # Registered products (also tells us whether a third-party AV is active)
 $avList = @()
@@ -216,7 +216,7 @@ if ($avList.Count -gt 0) {
     else            { Write-Result -Label 'Active protection' -Value 'NONE - no antivirus is active' -Level Bad }
 }
 
-Write-Log "`nSmartScreen Status"
+Write-ConsoleLog $LogPath "`nSmartScreen Status"
 try {
     $policy = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Name EnableSmartScreen -ErrorAction SilentlyContinue
     if ($policy -and $policy.EnableSmartScreen -eq 0) {
@@ -236,7 +236,7 @@ try {
     Write-Result -Label 'SmartScreen' -Value 'Registry value not found or not set' -Level Warn
 }
 
-Write-Log "`nLSA Protection"
+Write-ConsoleLog $LogPath "`nLSA Protection"
 try {
     # Read the whole key: a missing RunAsPPL means "not enabled", not "key not found"
     $lsa = Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -ErrorAction Stop
@@ -250,7 +250,7 @@ try {
     Write-Result -Label 'LSA Protection' -Value "Unable to check ($($_.Exception.Message))" -Level Warn
 }
 
-Write-Log "`nBitLocker Status"
+Write-ConsoleLog $LogPath "`nBitLocker Status"
 $encrypted = 0
 $total     = 0
 $done      = $false
@@ -318,7 +318,7 @@ if ($total -gt 0) {
     Write-Result -Label 'Encryption summary' -Value "$encrypted of $total drives fully encrypted" -Level Info
 }
 
-Write-Log "`nWindows Update"
+Write-ConsoleLog $LogPath "`nWindows Update"
 try {
     $wua = Get-Service wuauserv -ErrorAction Stop
     # The service is trigger-started, so "Stopped" is normal
@@ -372,7 +372,7 @@ if (-not $reported) {
     }
 }
 
-Write-Log "`nPlatform Security"
+Write-ConsoleLog $LogPath "`nPlatform Security"
 
 try {
     $smb1 = (Get-SmbServerConfiguration -ErrorAction Stop).EnableSMB1Protocol
@@ -398,7 +398,7 @@ try {
     Write-Result -Label 'TPM' -Value "Unable to check ($($_.Exception.Message))" -Level Warn
 }
 
-Write-Log "`nLast 10 Successful Interactive/Remote Logins"
+Write-ConsoleLog $LogPath "`nLast 10 Successful Interactive/Remote Logins"
 
 # Network logons (type 3) are extremely noisy (file shares, machine accounts) and slow the query down.
 # Set to $true to include them.
@@ -438,15 +438,15 @@ try {
     }
 
     if ($rows.Count -eq 0) {
-        Write-Log '  No relevant logon events found'
+        Write-ConsoleLog $LogPath '  No relevant logon events found'
     } else {
         foreach ($r in $rows) {
-            Write-Log ('  {0,-20} {1,-28} {2,-22} {3}' -f (Format-Date $r.Time 'dd/MM/yyyy HH:mm:ss'), $r.User, $r.Type, $r.Source)
+            Write-ConsoleLog $LogPath ('  {0,-20} {1,-28} {2,-22} {3}' -f (Format-Date $r.Time 'dd/MM/yyyy HH:mm:ss'), $r.User, $r.Type, $r.Source)
         }
     }
 } catch {
     if (Test-NoEventsFound $_) {
-        Write-Log '  No logon events found'
+        Write-ConsoleLog $LogPath '  No logon events found'
     } else {
         Write-Result -Label 'Login history' -Value "Unable to retrieve ($($_.Exception.Message))" -Level Warn
     }

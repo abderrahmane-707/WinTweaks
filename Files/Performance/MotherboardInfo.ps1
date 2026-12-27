@@ -3,12 +3,12 @@ param (
     [string]$LogPath
 )
 
-. "$PSScriptRoot\..\Common\Logger.ps1"
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
 
 # Formatted line (label: value) with uniform indentation
 function Write-Field {
     param ([string]$Label, $Value, [int]$Indent = 2)
-    Write-Log ((' ' * $Indent) + ("${Label}:").PadRight(28) + " $Value")
+    Write-ConsoleLog $LogPath ((' ' * $Indent) + ("${Label}:").PadRight(28) + " $Value")
 }
 
 # Clean placeholder values written by some vendors in BIOS
@@ -92,28 +92,28 @@ function Get-SecureBootStatus {
 $board = $null; $cs = $null; $csp = $null; $enc = $null; $bios = $null; $cpu = $null
 
 try { $board = Get-CimInstance Win32_BaseBoard -ErrorAction Stop | Select-Object -First 1 }
-catch { Write-Log "Error accessing motherboard information: $($_.Exception.Message)" }
+catch { Write-ConsoleLog $LogPath "Error accessing motherboard information: $($_.Exception.Message)" }
 
 try { $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop }
-catch { Write-Log "Error accessing computer system information: $($_.Exception.Message)" }
+catch { Write-ConsoleLog $LogPath "Error accessing computer system information: $($_.Exception.Message)" }
 
 try { $csp = Get-CimInstance Win32_ComputerSystemProduct -ErrorAction Stop | Select-Object -First 1 } catch { }
 try { $enc = Get-CimInstance Win32_SystemEnclosure -ErrorAction Stop | Select-Object -First 1 } catch { }
 
 try { $bios = Get-CimInstance Win32_BIOS -ErrorAction Stop | Select-Object -First 1 }
-catch { Write-Log "Error accessing BIOS information: $($_.Exception.Message)" }
+catch { Write-ConsoleLog $LogPath "Error accessing BIOS information: $($_.Exception.Message)" }
 
 try { $cpu = Get-CimInstance Win32_Processor -ErrorAction Stop | Select-Object -First 1 } catch { }
 
 #  System identity
-Write-Log "System Identity:"
+Write-ConsoleLog $LogPath "System Identity:"
 if ($cs) {
     Write-Field 'Manufacturer'    (Get-OrNA $cs.Manufacturer)
     Write-Field 'Model'           (Get-OrNA $cs.Model)
     Write-Field 'Family'          (Get-OrNA $cs.SystemFamily)
     Write-Field 'SKU Number'      (Get-OrNA $cs.SystemSKUNumber)
 } else {
-    Write-Log "  No computer system information found."
+    Write-ConsoleLog $LogPath "  No computer system information found."
 }
 if ($csp) {
     Write-Field 'Version'         (Get-OrNA $csp.Version)
@@ -126,8 +126,8 @@ if ($enc) {
 }
 
 #  Motherboard
-Write-Log ""
-Write-Log "Motherboard Information:"
+Write-ConsoleLog $LogPath ""
+Write-ConsoleLog $LogPath "Motherboard Information:"
 if ($board) {
     Write-Field 'Manufacturer'    (Get-OrNA $board.Manufacturer)
     Write-Field 'Product/Model'   (Get-OrNA $board.Product)
@@ -143,12 +143,12 @@ if ($board) {
     if ($board.RequiresDaughterBoard) { $flags += 'Requires Daughter Board' }
     Write-Field 'Board Properties' $(if ($flags.Count -gt 0) { $flags -join ', ' } else { '-' })
 } else {
-    Write-Log "  No motherboard information found."
+    Write-ConsoleLog $LogPath "  No motherboard information found."
 }
 
 #  Firmware (BIOS/UEFI)
-Write-Log ""
-Write-Log "Firmware/BIOS Information:"
+Write-ConsoleLog $LogPath ""
+Write-ConsoleLog $LogPath "Firmware/BIOS Information:"
 $firmwareType = Get-FirmwareType
 $secureBoot   = Get-SecureBootStatus $firmwareType
 Write-Field 'Firmware Type' $firmwareType
@@ -185,12 +185,12 @@ if ($bios) {
         Write-Field 'Embedded Controller' "$($bios.EmbeddedControllerMajorVersion).$($bios.EmbeddedControllerMinorVersion)"
     }
 } else {
-    Write-Log "  No BIOS information found."
+    Write-ConsoleLog $LogPath "  No BIOS information found."
 }
 
 #  Readiness: virtualization and TPM
-Write-Log ""
-Write-Log "Platform Readiness:"
+Write-ConsoleLog $LogPath ""
+Write-ConsoleLog $LogPath "Platform Readiness:"
 
 if ($cpu) {
     Write-Field 'Virtualization (firmware)' $(if ($cpu.VirtualizationFirmwareEnabled) { 'Enabled' } else { 'Disabled / not reported' })

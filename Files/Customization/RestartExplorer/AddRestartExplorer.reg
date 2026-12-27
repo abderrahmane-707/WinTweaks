@@ -1,0 +1,9 @@
+Windows Registry Editor Version 5.00
+
+; Add 'Restart Explorer' to the desktop context menu
+[HKEY_CURRENT_USER\Software\Classes\DesktopBackground\Shell\RestartExplorer]
+@="Restart Explorer"
+"Icon"="explorer.exe,0"
+
+[HKEY_CURRENT_USER\Software\Classes\DesktopBackground\Shell\RestartExplorer\command]
+@="cmd.exe /c taskkill /F /IM explorer.exe >nul 2>&1 & start explorer.exe"

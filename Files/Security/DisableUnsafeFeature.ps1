@@ -3,7 +3,7 @@ param (
     [string]$LogPath
 )
 
-. "$PSScriptRoot\..\Common\Logger.ps1"
+. (Join-Path $PSScriptRoot '..\Common\Init.ps1')
 
 $features = @(
     "MicrosoftWindowsPowerShellV2"        # Legacy PowerShell version
@@ -22,28 +22,28 @@ try {
         ForEach-Object { $state[$_.FeatureName] = $_.State }
 }
 catch {
-    Write-Log "Error querying optional features: $($_.Exception.Message)"
+    Write-ConsoleLog $LogPath "Error querying optional features: $($_.Exception.Message)"
     return
 }
 
-Write-Log "Optional Features Hardening:"
+Write-ConsoleLog $LogPath "Optional Features Hardening:"
 
 foreach ($f in $features) {
     if (-not $state.ContainsKey($f)) {
-        Write-Log "  '$f' not found"
+        Write-ConsoleLog $LogPath "  '$f' not found"
         continue
     }
 
     if ($state[$f] -ne 'Enabled') {
-        Write-Log "  '$f' is already disabled"
+        Write-ConsoleLog $LogPath "  '$f' is already disabled"
         continue
     }
 
-    Write-Log "  Disabling: $f"
+    Write-ConsoleLog $LogPath "  Disabling: $f"
     try {
         Disable-WindowsOptionalFeature -Online -FeatureName $f -NoRestart -ErrorAction Stop | Out-Null
     }
     catch {
-        Write-Log "  Failed to disable '${f}': $($_.Exception.Message)"
+        Write-ConsoleLog $LogPath "  Failed to disable '${f}': $($_.Exception.Message)"
     }
 }
