@@ -7,13 +7,6 @@ $script:ChromiumBrowsers = @(
 )
 $script:ChromiumCacheDirs = 'Cache', 'Code Cache', 'GPUCache', 'ShaderCache', 'Media Cache', 'Download Service'
 
-function Format-Size {
-    param([long]$Bytes)
-    if ($Bytes -ge 1GB) { return '{0:N2} GB' -f ($Bytes / 1GB) }
-    if ($Bytes -ge 1MB) { return '{0:N1} MB' -f ($Bytes / 1MB) }
-    return '{0:N0} KB' -f ($Bytes / 1KB)
-}
-
 function Get-RunningBrowsers {
     @(Get-Process -Name $script:BrowserProcesses -ErrorAction SilentlyContinue |
         Select-Object -ExpandProperty Name -Unique)
@@ -24,15 +17,6 @@ function Stop-Browsers {
     Get-Process -Name $script:BrowserProcesses -ErrorAction SilentlyContinue |
         Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 2
-}
-
-function Get-FolderSize {
-    param([Parameter(Mandatory)][string]$Path)
-    $total = [long]0
-    foreach ($file in Get-ChildItem -LiteralPath $Path -Recurse -Force -File -ErrorAction SilentlyContinue) {
-        $total += $file.Length
-    }
-    return $total
 }
 
 function Clear-FolderContent {

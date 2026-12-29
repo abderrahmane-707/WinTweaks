@@ -10,3 +10,4 @@ $script:DataRoot = Join-Path $env:ProgramData 'WinTweaks'
 . (Join-Path $PSScriptRoot 'Logging.ps1')
 . (Join-Path $PSScriptRoot 'Native.ps1')
 . (Join-Path $PSScriptRoot 'Services.ps1')
+. (Join-Path $PSScriptRoot 'Formatting.ps1')

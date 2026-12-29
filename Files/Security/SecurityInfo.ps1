@@ -5,12 +5,6 @@ param (
 
 . (Join-Path $PSScriptRoot '..\Common\Init.ps1')
 
-# InvariantCulture: avoids Hijri calendar / localized digits on Arabic systems
-function Format-Date {
-    param ($Date, [string]$Format = 'dd/MM/yyyy HH:mm')
-    if ($Date -is [datetime]) { $Date.ToString($Format, [cultureinfo]::InvariantCulture) } else { "$Date" }
-}
-
 function Write-Result {
     param (
         [Parameter(Mandatory = $true)]
@@ -124,8 +118,8 @@ try {
         Write-ConsoleLog $LogPath "  User: $($u.Name)"
         Write-ConsoleLog $LogPath "    Enabled: $($u.Enabled)"
         if ($groups) { Write-ConsoleLog $LogPath "    Groups: $groups" }
-        Write-ConsoleLog $LogPath "    Last logon: $(if ($u.LastLogon) { Format-Date $u.LastLogon } else { 'never' })"
-        Write-ConsoleLog $LogPath "    Password last set: $(if ($u.PasswordLastSet) { Format-Date $u.PasswordLastSet } else { 'never' })"
+        Write-ConsoleLog $LogPath "    Last logon: $(if ($u.LastLogon) { Format-Date $u.LastLogon -CoerceToText } else { 'never' })"
+        Write-ConsoleLog $LogPath "    Password last set: $(if ($u.PasswordLastSet) { Format-Date $u.PasswordLastSet -CoerceToText } else { 'never' })"
 
         if ($u.Enabled -and -not $u.PasswordRequired) {
             Write-Result -Label "  $($u.Name)" -Value 'Enabled and password NOT required' -Level Bad
@@ -361,7 +355,7 @@ try {
             $age   = [int]((Get-Date) - $last.Date).TotalDays
             $level = if ($age -gt 45) { 'Warn' } else { 'Good' }
             Write-Result -Label 'Last update' -Value $last.Title -Level Info
-            Write-Result -Label 'Installed on' -Value ("{0} ({1} days ago)" -f (Format-Date $last.Date), $age) -Level $level
+            Write-Result -Label 'Installed on' -Value ("{0} ({1} days ago)" -f (Format-Date $last.Date -CoerceToText), $age) -Level $level
             $reported = $true
         }
     }
@@ -375,7 +369,7 @@ if (-not $reported) {
         $hotfix = Get-HotFix -ErrorAction Stop | Sort-Object InstalledOn -Descending | Select-Object -First 1
         if ($hotfix) {
             Write-Result -Label 'Last update' -Value "$($hotfix.HotFixID) - $($hotfix.Description)" -Level Info
-            Write-Result -Label 'Installed on' -Value (Format-Date $hotfix.InstalledOn) -Level Info
+            Write-Result -Label 'Installed on' -Value (Format-Date $hotfix.InstalledOn -CoerceToText) -Level Info
         } else {
             Write-Result -Label 'Last update' -Value 'No updates found' -Level Warn
         }
@@ -453,7 +447,7 @@ try {
         Write-ConsoleLog $LogPath '  No relevant logon events found'
     } else {
         foreach ($r in $rows) {
-            Write-ConsoleLog $LogPath ('  {0,-20} {1,-28} {2,-22} {3}' -f (Format-Date $r.Time 'dd/MM/yyyy HH:mm:ss'), $r.User, $r.Type, $r.Source)
+            Write-ConsoleLog $LogPath ('  {0,-20} {1,-28} {2,-22} {3}' -f (Format-Date $r.Time 'dd/MM/yyyy HH:mm:ss' -CoerceToText), $r.User, $r.Type, $r.Source)
         }
     }
 } catch {

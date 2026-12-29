@@ -5,20 +5,6 @@ param (
 
 . (Join-Path $PSScriptRoot '..\Common\Init.ps1')
 
-# Return "N/A" for empty values
-function Get-Value {
-    param ($Value, [string]$Suffix = '')
-    if ($null -eq $Value -or "$Value".Trim() -eq '') { return 'N/A' }
-    return "$("$Value".Trim())$Suffix"
-}
-
-# Convert boolean values to Yes/No
-function Get-YesNo {
-    param ($Value)
-    if ($null -eq $Value) { return 'N/A' }
-    if ($Value) { return 'Yes' } else { return 'No' }
-}
-
 # Convert architecture number to name
 function Get-ArchitectureName {
     param ($Code)

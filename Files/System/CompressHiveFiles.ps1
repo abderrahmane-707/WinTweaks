@@ -26,25 +26,9 @@ if (Test-Path $ZipPath) {
     }
 }
 
-# Calculate folder size
-function Get-FolderSize {
-    param([string]$Path)
-    $items = Get-ChildItem -Path $Path -Recurse -File -Force -ErrorAction SilentlyContinue
-    ($items | Measure-Object Length -Sum).Sum
-}
-
-# Convert bytes to readable format
-function Format-FileSize {
-    param([long]$Bytes)
-    if ($Bytes -ge 1GB) { "{0:N2} GB" -f ($Bytes / 1GB) }
-    elseif ($Bytes -ge 1MB) { "{0:N2} MB" -f ($Bytes / 1MB) }
-    elseif ($Bytes -ge 1KB) { "{0:N2} KB" -f ($Bytes / 1KB) }
-    else { "$Bytes Bytes" }
-}
-
 # Get source size
 $FolderSize = Get-FolderSize -Path $FolderPath
-$FormattedFolderSize = Format-FileSize -Bytes $FolderSize
+$FormattedFolderSize = Format-Size -Bytes $FolderSize -Style FileSize
 
 # Create ZIP archive
 Write-ConsoleLog $LogPath "`nCompressing hive files"
@@ -66,7 +50,7 @@ if (Test-Path $ZipPath) {
 
     # Get archive size
     $ZipSize = (Get-Item $ZipPath).Length
-    $FormattedZipSize = Format-FileSize -Bytes $ZipSize
+    $FormattedZipSize = Format-Size -Bytes $ZipSize -Style FileSize
 
     # Make sure the archive is not empty/corrupt before deleting the source folder
     if ($ZipSize -le 0) {

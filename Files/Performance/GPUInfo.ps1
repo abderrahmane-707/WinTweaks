@@ -5,14 +5,6 @@ param (
 
 . (Join-Path $PSScriptRoot '..\Common\Init.ps1')
 
-# Return "N/A" for empty values
-function Get-Value {
-    param ($Value, [string]$Suffix = '')
-    $text = "$Value".Trim()
-    if ($null -eq $Value -or $text -eq '') { return 'N/A' }
-    return "$text$Suffix"
-}
-
 # Convert driver date to readable text (supports DateTime or raw WMI string)
 function Convert-DriverDate {
     param ($RawDate)

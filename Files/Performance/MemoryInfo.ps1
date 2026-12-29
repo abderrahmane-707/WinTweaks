@@ -7,40 +7,6 @@ param (
 
 $ci = [System.Globalization.CultureInfo]::InvariantCulture
 
-# Binary units (1024) - independent of the machine's culture
-function Format-Size {
-    param([double]$SizeInBytes)
-    if ($SizeInBytes -le 0) { return 'N/A' }
-    $sizes = 'Bytes', 'KB', 'MB', 'GB', 'TB', 'PB'
-    $order = 0
-    while ($SizeInBytes -ge 1024 -and $order -lt $sizes.Length - 1) {
-        $order++
-        $SizeInBytes /= 1024
-    }
-    return '{0} {1}' -f $SizeInBytes.ToString('F2', $script:ci), $sizes[$order]
-}
-
-# Formatted line (label: value) with uniform indentation
-function Write-Field {
-    param ([string]$Label, $Value, [int]$Indent = 2)
-    Write-ConsoleLog $LogPath ((' ' * $Indent) + ("${Label}:").PadRight(24) + " $Value")
-}
-
-# Clean strings: trim whitespace and convert empty/placeholder values to $null
-function Convert-CleanString {
-    param ($Value)
-    $t = "$Value".Trim()
-    if ($t -eq '') { return $null }
-    if ($t -match '^(Unknown|Undefined|Not Specified|To Be Filled By O\.E\.M\.|None|N/A|Default string|0+|SerNum\d*|PartNum\d*|Manufacturer\d*|Array\d+_PartNumber\d*)$') { return $null }
-    return $t
-}
-
-function Get-OrNA {
-    param ($Value, [string]$Suffix = '')
-    if ($null -eq $Value -or "$Value".Trim() -eq '') { return 'N/A' }
-    return "$Value$Suffix"
-}
-
 # Memory type per SMBIOS specification
 function Get-MemoryTypeText {
     param ($Module)
@@ -161,16 +127,16 @@ if ($os -and $cs -and $cs.TotalPhysicalMemory -gt 0) {
     $usagePct   = [math]::Round($usedBytes / $totalBytes * 100, 1)
 
     if ($installedBytes -gt 0) {
-        Write-Field 'Installed (modules)' (Format-Size $installedBytes)
+        Write-Field 'Installed (modules)' (Format-Size $installedBytes -Style Binary)  -LabelWidth 24 -LogFile $LogPath
     }
-    Write-Field 'Usable by Windows' (Format-Size $totalBytes)
+    Write-Field 'Usable by Windows' (Format-Size $totalBytes -Style Binary)  -LabelWidth 24 -LogFile $LogPath
     if ($installedBytes -gt $totalBytes) {
         $reserved = $installedBytes - $totalBytes
-        Write-Field 'Hardware Reserved' "$([math]::Round($reserved / 1MB, 0)) MB (integrated graphics, firmware, etc.)"
+        Write-Field 'Hardware Reserved' "$([math]::Round($reserved / 1MB, 0)) MB (integrated graphics, firmware, etc.)"  -LabelWidth 24 -LogFile $LogPath
     }
-    Write-Field 'Used Memory'      (Format-Size $usedBytes)
-    Write-Field 'Available Memory' (Format-Size $freeBytes)
-    Write-Field 'Memory Usage'     "$($usagePct.ToString('F1', $ci))%"
+    Write-Field 'Used Memory'      (Format-Size $usedBytes -Style Binary)  -LabelWidth 24 -LogFile $LogPath
+    Write-Field 'Available Memory' (Format-Size $freeBytes -Style Binary)  -LabelWidth 24 -LogFile $LogPath
+    Write-Field 'Memory Usage'     "$($usagePct.ToString('F1', $ci))%"  -LabelWidth 24 -LogFile $LogPath
 } else {
     Write-ConsoleLog $LogPath "  Memory counters are not available."
 }
@@ -194,23 +160,23 @@ if ($modules.Count -gt 0) {
         } else { 'N/A' }
         $chan = Get-ChannelId $module
 
-        $slotName = Get-OrNA (Convert-CleanString $module.DeviceLocator)
+        $slotName = Get-Value (Convert-CleanString $module.DeviceLocator) -PreserveWhitespace
         Write-ConsoleLog $LogPath "  Slot ${slotName}:"
-        Write-Field 'Bank'           (Get-OrNA (Convert-CleanString $module.BankLabel)) 4
-        Write-Field 'Channel'        $(if ($chan) { $chan } else { 'Unknown' }) 4
-        Write-Field 'Manufacturer'   (Get-ManufacturerText $module.Manufacturer) 4
-        Write-Field 'Part Number'    (Get-OrNA (Convert-CleanString $module.PartNumber)) 4
-        Write-Field 'Serial Number'  (Get-OrNA (Convert-CleanString $module.SerialNumber)) 4
-        Write-Field 'Capacity'       (Format-Size $module.Capacity) 4
-        Write-Field 'Type'           (Get-MemoryTypeText $module) 4
-        Write-Field 'Form Factor'    (Get-FormFactorText $module.FormFactor) 4
-        Write-Field 'Rank'           (Get-RankText $module) 4
-        Write-Field 'Data / Total Width' $widthText 4
-        Write-Field 'ECC (actual)'   $eccActual 4
-        Write-Field 'Rated Speed'    $(if ($rated) { "$rated MT/s" } else { 'N/A' }) 4
-        Write-Field 'Running Speed'  $(if ($actual) { "$actual MT/s" } else { 'N/A' }) 4
-        Write-Field 'Voltage'        $volt 4
-        Write-Field 'Min / Max Voltage' $voltRange 4
+        Write-Field 'Bank'           (Get-Value (Convert-CleanString $module.BankLabel) -PreserveWhitespace) 4 -LabelWidth 24 -LogFile $LogPath
+        Write-Field 'Channel'        $(if ($chan) { $chan } else { 'Unknown' }) 4 -LabelWidth 24 -LogFile $LogPath
+        Write-Field 'Manufacturer'   (Get-ManufacturerText $module.Manufacturer) 4 -LabelWidth 24 -LogFile $LogPath
+        Write-Field 'Part Number'    (Get-Value (Convert-CleanString $module.PartNumber) -PreserveWhitespace) 4 -LabelWidth 24 -LogFile $LogPath
+        Write-Field 'Serial Number'  (Get-Value (Convert-CleanString $module.SerialNumber) -PreserveWhitespace) 4 -LabelWidth 24 -LogFile $LogPath
+        Write-Field 'Capacity'       (Format-Size $module.Capacity -Style Binary) 4 -LabelWidth 24 -LogFile $LogPath
+        Write-Field 'Type'           (Get-MemoryTypeText $module) 4 -LabelWidth 24 -LogFile $LogPath
+        Write-Field 'Form Factor'    (Get-FormFactorText $module.FormFactor) 4 -LabelWidth 24 -LogFile $LogPath
+        Write-Field 'Rank'           (Get-RankText $module) 4 -LabelWidth 24 -LogFile $LogPath
+        Write-Field 'Data / Total Width' $widthText 4 -LabelWidth 24 -LogFile $LogPath
+        Write-Field 'ECC (actual)'   $eccActual 4 -LabelWidth 24 -LogFile $LogPath
+        Write-Field 'Rated Speed'    $(if ($rated) { "$rated MT/s" } else { 'N/A' }) 4 -LabelWidth 24 -LogFile $LogPath
+        Write-Field 'Running Speed'  $(if ($actual) { "$actual MT/s" } else { 'N/A' }) 4 -LabelWidth 24 -LogFile $LogPath
+        Write-Field 'Voltage'        $volt 4 -LabelWidth 24 -LogFile $LogPath
+        Write-Field 'Min / Max Voltage' $voltRange 4 -LabelWidth 24 -LogFile $LogPath
 
         if ($rated -and $actual -and $actual -lt $rated) {
             Write-ConsoleLog $LogPath "    Note: running below rated speed; XMP/DOCP may be disabled in BIOS."
@@ -231,16 +197,16 @@ try {
 
     $standby = [double]$perf.StandbyCacheNormalPriorityBytes + [double]$perf.StandbyCacheReserveBytes + [double]$perf.StandbyCacheCoreBytes
     if ($totalBytes -gt 0) {
-        Write-Field 'In Use (excl. cache)' (Format-Size ($totalBytes - [double]$perf.AvailableBytes))
+        Write-Field 'In Use (excl. cache)' (Format-Size ($totalBytes - [double]$perf.AvailableBytes) -Style Binary)  -LabelWidth 24 -LogFile $LogPath
     }
-    Write-Field 'Available'          (Format-Size ([double]$perf.AvailableBytes))
-    Write-Field 'Cached (system)'    (Format-Size ([double]$perf.CacheBytes))
-    Write-Field 'Standby'            (Format-Size $standby)
-    Write-Field 'Modified'           (Format-Size ([double]$perf.ModifiedPageListBytes))
-    Write-Field 'Free (zeroed)'      (Format-Size ([double]$perf.FreeAndZeroPageListBytes))
-    Write-Field 'Paged Pool'         (Format-Size ([double]$perf.PoolPagedBytes))
-    Write-Field 'Non-Paged Pool'     (Format-Size ([double]$perf.PoolNonpagedBytes))
-    Write-Field 'Hard Faults (Pages/s)' ([double]$perf.PagesInputPersec).ToString('F0', $ci)
+    Write-Field 'Available'          (Format-Size ([double]$perf.AvailableBytes) -Style Binary)  -LabelWidth 24 -LogFile $LogPath
+    Write-Field 'Cached (system)'    (Format-Size ([double]$perf.CacheBytes) -Style Binary)  -LabelWidth 24 -LogFile $LogPath
+    Write-Field 'Standby'            (Format-Size $standby -Style Binary)  -LabelWidth 24 -LogFile $LogPath
+    Write-Field 'Modified'           (Format-Size ([double]$perf.ModifiedPageListBytes) -Style Binary)  -LabelWidth 24 -LogFile $LogPath
+    Write-Field 'Free (zeroed)'      (Format-Size ([double]$perf.FreeAndZeroPageListBytes) -Style Binary)  -LabelWidth 24 -LogFile $LogPath
+    Write-Field 'Paged Pool'         (Format-Size ([double]$perf.PoolPagedBytes) -Style Binary)  -LabelWidth 24 -LogFile $LogPath
+    Write-Field 'Non-Paged Pool'     (Format-Size ([double]$perf.PoolNonpagedBytes) -Style Binary)  -LabelWidth 24 -LogFile $LogPath
+    Write-Field 'Hard Faults (Pages/s)' ([double]$perf.PagesInputPersec).ToString('F0', $ci)  -LabelWidth 24 -LogFile $LogPath
 } catch {
     Write-ConsoleLog $LogPath "  Performance counters are not available: $($_.Exception.Message)"
 }
@@ -248,9 +214,9 @@ try {
 # Memory compression
 try {
     $mm = Get-MMAgent -ErrorAction Stop
-    Write-Field 'Memory Compression' $(if ($mm.MemoryCompression) { 'Enabled' } else { 'Disabled' })
+    Write-Field 'Memory Compression' $(if ($mm.MemoryCompression) { 'Enabled' } else { 'Disabled' })  -LabelWidth 24 -LogFile $LogPath
     $mc = Get-Process -Name 'Memory Compression' -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($mc) { Write-Field 'Compressed Store' (Format-Size ([double]$mc.WorkingSet64)) }
+    if ($mc) { Write-Field 'Compressed Store' (Format-Size ([double]$mc.WorkingSet64) -Style Binary)  -LabelWidth 24 -LogFile $LogPath }
 } catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
 
 # Slots and error correction type (Max Supported removed)
@@ -260,9 +226,9 @@ if ($array) {
     $slotsTotal = [int]$array.MemoryDevices
     $slotsUsed  = $modules.Count
     if ($slotsTotal -gt 0) {
-        Write-Field 'Slots (used / total)' "$slotsUsed / $slotsTotal"
+        Write-Field 'Slots (used / total)' "$slotsUsed / $slotsTotal"  -LabelWidth 24 -LogFile $LogPath
     }
-    Write-Field 'Error Correction' (Get-EccText $array.MemoryErrorCorrection)
+    Write-Field 'Error Correction' (Get-EccText $array.MemoryErrorCorrection)  -LabelWidth 24 -LogFile $LogPath
 }
 
 #  Virtual memory and page file
@@ -273,13 +239,13 @@ if ($os) {
     $commitFree  = [double]$os.FreeVirtualMemory * 1KB
     $commitUsed  = $commitLimit - $commitFree
 
-    Write-Field 'Commit Limit'     (Format-Size $commitLimit)
-    Write-Field 'Commit Used'      (Format-Size $commitUsed)
-    Write-Field 'Commit Available' (Format-Size $commitFree)
+    Write-Field 'Commit Limit'     (Format-Size $commitLimit -Style Binary)  -LabelWidth 24 -LogFile $LogPath
+    Write-Field 'Commit Used'      (Format-Size $commitUsed -Style Binary)  -LabelWidth 24 -LogFile $LogPath
+    Write-Field 'Commit Available' (Format-Size $commitFree -Style Binary)  -LabelWidth 24 -LogFile $LogPath
 
     if ($commitLimit -gt 0) {
         $commitPct = [math]::Round($commitUsed / $commitLimit * 100, 1)
-        Write-Field 'Commit Usage' "$($commitPct.ToString('F1', $ci))%"
+        Write-Field 'Commit Usage' "$($commitPct.ToString('F1', $ci))%"  -LabelWidth 24 -LogFile $LogPath
     }
 } else {
     Write-ConsoleLog $LogPath "  Commit counters are not available."
@@ -288,18 +254,18 @@ if ($os) {
 Write-ConsoleLog $LogPath ""
 Write-ConsoleLog $LogPath "Page File:"
 if ($cs) {
-    Write-Field 'Managed Automatically' $(if ($cs.AutomaticManagedPagefile) { 'Yes' } else { 'No' })
+    Write-Field 'Managed Automatically' $(if ($cs.AutomaticManagedPagefile) { 'Yes' } else { 'No' })  -LabelWidth 24 -LogFile $LogPath
 }
 if ($pageFiles.Count -gt 0) {
     foreach ($pf in $pageFiles) {
         Write-ConsoleLog $LogPath "  $($pf.Name)"
-        Write-Field 'Allocated' "$($pf.AllocatedBaseSize) MB" 4
-        Write-Field 'Current Usage' "$($pf.CurrentUsage) MB" 4
-        Write-Field 'Peak Usage' "$($pf.PeakUsage) MB" 4
+        Write-Field 'Allocated' "$($pf.AllocatedBaseSize) MB" 4 -LabelWidth 24 -LogFile $LogPath
+        Write-Field 'Current Usage' "$($pf.CurrentUsage) MB" 4 -LabelWidth 24 -LogFile $LogPath
+        Write-Field 'Peak Usage' "$($pf.PeakUsage) MB" 4 -LabelWidth 24 -LogFile $LogPath
 
         $setting = $pageSettings | Where-Object { $_.Name -eq $pf.Name } | Select-Object -First 1
         if ($setting) {
-            Write-Field 'Configured Initial/Max' "$($setting.InitialSize) MB / $($setting.MaximumSize) MB" 4
+            Write-Field 'Configured Initial/Max' "$($setting.InitialSize) MB / $($setting.MaximumSize) MB" 4 -LabelWidth 24 -LogFile $LogPath
         }
     }
 } else {

@@ -8,19 +8,6 @@ param (
 $ci = [System.Globalization.CultureInfo]::InvariantCulture
 $systemDrive = $env:SystemDrive
 
-# Binary units (1024) - independent of the machine's culture
-function Format-Size {
-    param([double]$SizeInBytes)
-    if ($SizeInBytes -le 0) { return 'N/A' }
-    $sizes = 'Bytes', 'KB', 'MB', 'GB', 'TB', 'PB'
-    $order = 0
-    while ($SizeInBytes -ge 1024 -and $order -lt $sizes.Length - 1) {
-        $order++
-        $SizeInBytes /= 1024
-    }
-    return '{0} {1}' -f $SizeInBytes.ToString('F2', $script:ci), $sizes[$order]
-}
-
 # Decimal units (1000) - matches the size printed on the disk label
 function Format-DecimalSize {
     param([double]$SizeInBytes)
@@ -32,27 +19,6 @@ function Format-DecimalSize {
         $SizeInBytes /= 1000
     }
     return '{0} {1}' -f $SizeInBytes.ToString('F2', $script:ci), $units[$o]
-}
-
-# Return "N/A" for empty values
-function Get-Value {
-    param ($Value, [string]$Suffix = '')
-    $text = "$Value".Trim()
-    if ($null -eq $Value -or $text -eq '') { return 'N/A' }
-    return "$text$Suffix"
-}
-
-function Get-YesNo {
-    param ($Value)
-    if ($null -eq $Value) { return 'N/A' }
-    if ($Value) { return 'Yes' }
-    return 'No'
-}
-
-# Formatted line (label: value) with uniform indentation
-function Write-Field {
-    param ([string]$Label, $Value, [int]$Indent = 4)
-    Write-ConsoleLog $LogPath ((' ' * $Indent) + ("${Label}:").PadRight(26) + " $Value")
 }
 
 # Disk type: MediaType then BusType then SpindleSpeed then model name
@@ -310,52 +276,52 @@ try {
 
             $isExternal = ("$bus" -eq 'USB') -or ("$($disk.InterfaceType)" -eq 'USB') -or ("$($disk.MediaType)" -match 'External|Removable')
 
-            $sizeText = if ($disk.Size) { "$(Format-Size $disk.Size) ($(Format-DecimalSize $disk.Size) decimal)" } else { 'N/A' }
+            $sizeText = if ($disk.Size) { "$(Format-Size $disk.Size -Style Binary) ($(Format-DecimalSize $disk.Size) decimal)" } else { 'N/A' }
 
             Write-ConsoleLog $LogPath "  Disk #$($disk.Index):"
-            Write-Field 'Model'             $modelName
-            Write-Field 'Device ID'         $disk.DeviceID
-            Write-Field 'Serial Number'     (Get-Value $(if ($disk.SerialNumber) { $disk.SerialNumber.Trim() }))
-            Write-Field 'Type'              $diskType
-            Write-Field 'Bus Type'          (Get-Value $bus)
-            Write-Field 'External / USB'    $(if ($isExternal) { 'Yes' } else { 'No' })
-            Write-Field 'Size'              $sizeText
-            Write-Field 'Firmware'          (Get-Value $firmware)
-            Write-Field 'Partition Style'   (Get-Value $(if ($det) { $det.PartitionStyle }))
-            Write-Field 'Sector Size'       $sectorText
+            Write-Field 'Model'             $modelName -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Device ID'         $disk.DeviceID -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Serial Number'     (Get-Value $(if ($disk.SerialNumber) { $disk.SerialNumber.Trim() })) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Type'              $diskType -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Bus Type'          (Get-Value $bus) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'External / USB'    $(if ($isExternal) { 'Yes' } else { 'No' }) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Size'              $sizeText -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Firmware'          (Get-Value $firmware) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Partition Style'   (Get-Value $(if ($det) { $det.PartitionStyle })) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Sector Size'       $sectorText -Indent 4 -LabelWidth 26 -LogFile $LogPath
 
             # Disk state (Get-Disk)
             if ($det) {
-                Write-Field 'Boot Disk'           (Get-YesNo $det.IsBoot)
-                Write-Field 'System Disk'         (Get-YesNo $det.IsSystem)
-                Write-Field 'Offline'             (Get-YesNo $det.IsOffline)
-                if ($det.IsOffline) { Write-Field 'Offline Reason' (Get-Value $det.OfflineReason) }
-                Write-Field 'Read-Only'           (Get-YesNo $det.IsReadOnly)
-                Write-Field 'Disk GUID'           (Get-Value $det.Guid)
-                Write-Field 'MBR Signature'       (Get-Value $det.Signature)
-                Write-Field 'Largest Free Extent' $(if ($null -ne $det.LargestFreeExtent) { if ($det.LargestFreeExtent -lt 8MB) { 'None' } else { Format-Size $det.LargestFreeExtent } } else { 'N/A' })
+                Write-Field 'Boot Disk'           (Get-YesNo $det.IsBoot) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+                Write-Field 'System Disk'         (Get-YesNo $det.IsSystem) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+                Write-Field 'Offline'             (Get-YesNo $det.IsOffline) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+                if ($det.IsOffline) { Write-Field 'Offline Reason' (Get-Value $det.OfflineReason) -Indent 4 -LabelWidth 26 -LogFile $LogPath }
+                Write-Field 'Read-Only'           (Get-YesNo $det.IsReadOnly) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+                Write-Field 'Disk GUID'           (Get-Value $det.Guid) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+                Write-Field 'MBR Signature'       (Get-Value $det.Signature) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+                Write-Field 'Largest Free Extent' $(if ($null -ne $det.LargestFreeExtent) { if ($det.LargestFreeExtent -lt 8MB) { 'None' } else { Format-Size $det.LargestFreeExtent -Style Binary } } else { 'N/A' }) -Indent 4 -LabelWidth 26 -LogFile $LogPath
             }
 
             # Storage Spaces eligibility and spindle speed
             if ($pd) {
-                Write-Field 'Can Pool' (Get-YesNo $pd.CanPool)
+                Write-Field 'Can Pool' (Get-YesNo $pd.CanPool) -Indent 4 -LabelWidth 26 -LogFile $LogPath
                 if (-not $pd.CanPool -and $pd.CannotPoolReason) {
-                    Write-Field 'Cannot Pool Reason' ((@($pd.CannotPoolReason) | ForEach-Object { "$_" }) -join ', ')
+                    Write-Field 'Cannot Pool Reason' ((@($pd.CannotPoolReason) | ForEach-Object { "$_" }) -join ', ') -Indent 4 -LabelWidth 26 -LogFile $LogPath
                 }
                 $spindleNum = [uint32]0
                 if ([uint32]::TryParse("$($pd.SpindleSpeed)", [ref]$spindleNum) -and $spindleNum -gt 0 -and $spindleNum -ne [uint32]::MaxValue) {
-                    Write-Field 'Spindle Speed' "$spindleNum RPM"
+                    Write-Field 'Spindle Speed' "$spindleNum RPM" -Indent 4 -LabelWidth 26 -LogFile $LogPath
                 }
             }
 
             # TRIM applies to SSDs
-            if ($diskType -like 'SSD*') { Write-Field 'TRIM (Windows)' $trimText }
+            if ($diskType -like 'SSD*') { Write-Field 'TRIM (Windows)' $trimText -Indent 4 -LabelWidth 26 -LogFile $LogPath }
 
             # Health
             $health = if ($pd) { Get-Value $pd.HealthStatus } else { 'N/A' }
             $opStat = if ($pd -and $pd.OperationalStatus) { ($pd.OperationalStatus | ForEach-Object { "$_" }) -join ', ' } else { 'N/A' }
-            Write-Field 'Health Status'     $health
-            Write-Field 'Operational Status' $opStat
+            Write-Field 'Health Status'     $health -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Operational Status' $opStat -Indent 4 -LabelWidth 26 -LogFile $LogPath
 
             # Partitions associated with this disk
             $parts = @(Get-CimAssociatedInstance -InputObject $disk -ResultClassName Win32_DiskPartition -ErrorAction SilentlyContinue |
@@ -364,7 +330,7 @@ try {
             if ($null -eq $usedByParts) { $usedByParts = 0 }
             $unallocated = [double]$disk.Size - [double]$usedByParts
             if (-not $det -or $null -eq $det.LargestFreeExtent) {
-                Write-Field 'Unallocated Space' $(if ($unallocated -lt 8MB) { 'None' } else { Format-Size $unallocated })
+                Write-Field 'Unallocated Space' $(if ($unallocated -lt 8MB) { 'None' } else { Format-Size $unallocated -Style Binary }) -Indent 4 -LabelWidth 26 -LogFile $LogPath
             }
 
             if ($parts.Count -gt 0) {
@@ -379,19 +345,19 @@ try {
                     if ($systemDrive -and ($ld | Where-Object { $_.DeviceID -eq $systemDrive })) { $flags += 'Windows' }
 
                     $offsetText = if ($null -ne $part.StartingOffset) {
-                        if ($part.StartingOffset -eq 0) { '0 Bytes' } else { Format-Size $part.StartingOffset }
+                        if ($part.StartingOffset -eq 0) { '0 Bytes' } else { Format-Size $part.StartingOffset -Style Binary }
                     } else { 'N/A' }
 
                     $gp = $partitionMap["$($disk.Index):$($part.StartingOffset)"]
                     if ($gp -and $gp.IsHidden) { $flags += 'Hidden' }
 
                     Write-ConsoleLog $LogPath "      Partition #$($part.Index):"
-                    Write-Field 'Type'            (Get-PartitionTypeText $part $gp) 8
-                    Write-Field 'Size'            (Format-Size $part.Size) 8
-                    Write-Field 'Starting Offset' $offsetText 8
-                    Write-Field 'Aligned'         (Get-AlignmentText $part.StartingOffset) 8
-                    Write-Field 'Drive Letter'    $(if ($letters) { $letters } else { '-' }) 8
-                    Write-Field 'Flags'           $(if ($flags.Count -gt 0) { $flags -join ', ' } else { '-' }) 8
+                    Write-Field 'Type'            (Get-PartitionTypeText $part $gp) 8 -LabelWidth 26 -LogFile $LogPath
+                    Write-Field 'Size'            (Format-Size $part.Size -Style Binary) 8 -LabelWidth 26 -LogFile $LogPath
+                    Write-Field 'Starting Offset' $offsetText 8 -LabelWidth 26 -LogFile $LogPath
+                    Write-Field 'Aligned'         (Get-AlignmentText $part.StartingOffset) 8 -LabelWidth 26 -LogFile $LogPath
+                    Write-Field 'Drive Letter'    $(if ($letters) { $letters } else { '-' }) 8 -LabelWidth 26 -LogFile $LogPath
+                    Write-Field 'Flags'           $(if ($flags.Count -gt 0) { $flags -join ', ' } else { '-' }) 8 -LabelWidth 26 -LogFile $LogPath
                 }
             } else {
                 Write-ConsoleLog $LogPath "    No partitions found on this disk."
@@ -430,67 +396,67 @@ try {
             $header = "  Drive $letter"
             if ($letter -eq $systemDrive) { $header += ' (System Drive)' }
             Write-ConsoleLog $LogPath $header
-            Write-Field 'Type'         (Get-DriveTypeText $drive.DriveType)
-            Write-Field 'Label'        $(if ($drive.VolumeName) { $drive.VolumeName } else { '(none)' })
-            Write-Field 'Volume Serial' (Get-Value $drive.VolumeSerialNumber)
-            Write-Field 'File System'  $fs
-            Write-Field 'Cluster Size'  $(if ($clusterSize) { Format-Size $clusterSize } else { 'N/A' })
+            Write-Field 'Type'         (Get-DriveTypeText $drive.DriveType) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Label'        $(if ($drive.VolumeName) { $drive.VolumeName } else { '(none)' }) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Volume Serial' (Get-Value $drive.VolumeSerialNumber) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'File System'  $fs -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Cluster Size'  $(if ($clusterSize) { Format-Size $clusterSize -Style Binary } else { 'N/A' }) -Indent 4 -LabelWidth 26 -LogFile $LogPath
 
             # Volume health, dirty bit, compression, indexing
-            Write-Field 'Volume Health'   $(if ($vol) { Get-Value $vol.HealthStatus } else { 'N/A' })
-            Write-Field 'Volume Op. Status' $(if ($vol) { (@($vol.OperationalStatus) | ForEach-Object { "$_" }) -join ', ' } else { 'N/A' })
-            Write-Field 'Dirty Bit'       $(if ($wv) { if ($wv.DirtyBitSet) { 'Yes - chkdsk recommended' } else { 'No' } } else { 'N/A' })
-            Write-Field 'Compressed'      (Get-YesNo $drive.Compressed)
-            Write-Field 'Indexing Enabled' $(if ($wv) { Get-YesNo $wv.IndexingEnabled } else { 'N/A' })
+            Write-Field 'Volume Health'   $(if ($vol) { Get-Value $vol.HealthStatus } else { 'N/A' }) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Volume Op. Status' $(if ($vol) { (@($vol.OperationalStatus) | ForEach-Object { "$_" }) -join ', ' } else { 'N/A' }) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Dirty Bit'       $(if ($wv) { if ($wv.DirtyBitSet) { 'Yes - chkdsk recommended' } else { 'No' } } else { 'N/A' }) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Compressed'      (Get-YesNo $drive.Compressed) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Indexing Enabled' $(if ($wv) { Get-YesNo $wv.IndexingEnabled } else { 'N/A' }) -Indent 4 -LabelWidth 26 -LogFile $LogPath
 
             # NTFS details
             if ($fs -eq 'NTFS') {
                 $ntfs = Get-NtfsInfo $letter
                 if ($ntfs) {
-                    Write-Field 'NTFS Version' (Get-Value $ntfs.Version)
-                    Write-Field 'MFT Size'      (Get-Value $ntfs.Mft)
+                    Write-Field 'NTFS Version' (Get-Value $ntfs.Version) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+                    Write-Field 'MFT Size'      (Get-Value $ntfs.Mft) -Indent 4 -LabelWidth 26 -LogFile $LogPath
                 } else {
-                    Write-Field 'NTFS Details' 'N/A'
+                    Write-Field 'NTFS Details' 'N/A' -Indent 4 -LabelWidth 26 -LogFile $LogPath
                 }
             }
 
             # BitLocker
-            Write-Field 'BitLocker'     $bitLocker
+            Write-Field 'BitLocker'     $bitLocker -Indent 4 -LabelWidth 26 -LogFile $LogPath
             $bld = $bitLockerDetail[$letter]
             if ($bld -and "$($bld.VolumeStatus)" -ne 'FullyDecrypted') {
                 $protectors = (@($bld.KeyProtector) | ForEach-Object { "$($_.KeyProtectorType)" }) -join ', '
-                Write-Field 'BitLocker Method'     (Get-Value $bld.EncryptionMethod)
-                Write-Field 'BitLocker Encrypted'  "$(Get-Value $bld.EncryptionPercentage)%"
-                Write-Field 'BitLocker Lock Status' (Get-Value $bld.LockStatus)
-                Write-Field 'BitLocker Protectors' $(if ($protectors) { $protectors } else { 'N/A' })
+                Write-Field 'BitLocker Method'     (Get-Value $bld.EncryptionMethod) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+                Write-Field 'BitLocker Encrypted'  "$(Get-Value $bld.EncryptionPercentage)%" -Indent 4 -LabelWidth 26 -LogFile $LogPath
+                Write-Field 'BitLocker Lock Status' (Get-Value $bld.LockStatus) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+                Write-Field 'BitLocker Protectors' $(if ($protectors) { $protectors } else { 'N/A' }) -Indent 4 -LabelWidth 26 -LogFile $LogPath
             }
 
             # Shadow copies / System Restore
             $ss = $shadowStorage[$letter]
             if ($ss) {
-                $maxText = if ([double]$ss.MaxSpace -ge 1e18) { 'Unlimited' } else { Format-Size $ss.MaxSpace }
-                Write-Field 'Shadow Copies' "$([int]$shadowCount[$letter]) copies, used $(Format-Size $ss.UsedSpace), max $maxText"
+                $maxText = if ([double]$ss.MaxSpace -ge 1e18) { 'Unlimited' } else { Format-Size $ss.MaxSpace -Style Binary }
+                Write-Field 'Shadow Copies' "$([int]$shadowCount[$letter]) copies, used $(Format-Size $ss.UsedSpace -Style Binary), max $maxText" -Indent 4 -LabelWidth 26 -LogFile $LogPath
             } else {
-                Write-Field 'Shadow Copies' 'None'
+                Write-Field 'Shadow Copies' 'None' -Indent 4 -LabelWidth 26 -LogFile $LogPath
             }
 
             # Pagefile
             $pf = $pageFiles[$letter.ToUpper()]
             if ($pf) {
-                Write-Field 'Pagefile' "$($pf.Name) - allocated $(Format-Size ([double]$pf.AllocatedBaseSize * 1MB)), in use $($pf.CurrentUsage) MB, peak $($pf.PeakUsage) MB"
+                Write-Field 'Pagefile' "$($pf.Name) - allocated $(Format-Size ([double]$pf.AllocatedBaseSize * 1MB) -Style Binary), in use $($pf.CurrentUsage) MB, peak $($pf.PeakUsage) MB" -Indent 4 -LabelWidth 26 -LogFile $LogPath
             }
 
             if ($drive.Size -gt 0) {
                 $usedBytes = [double]$drive.Size - [double]$drive.FreeSpace
                 $usedPct   = [math]::Round($usedBytes / $drive.Size * 100, 1)
 
-                Write-Field 'Capacity'    (Format-Size $drive.Size)
-                Write-Field 'Used Space'  (Format-Size $usedBytes)
-                Write-Field 'Free Space'  (Format-Size $drive.FreeSpace)
-                Write-Field 'Usage'       "$($usedPct.ToString('F1', $ci))%"
+                Write-Field 'Capacity'    (Format-Size $drive.Size -Style Binary) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+                Write-Field 'Used Space'  (Format-Size $usedBytes -Style Binary) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+                Write-Field 'Free Space'  (Format-Size $drive.FreeSpace -Style Binary) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+                Write-Field 'Usage'       "$($usedPct.ToString('F1', $ci))%" -Indent 4 -LabelWidth 26 -LogFile $LogPath
 
             } else {
-                Write-Field 'Capacity' 'N/A'
+                Write-Field 'Capacity' 'N/A' -Indent 4 -LabelWidth 26 -LogFile $LogPath
             }
 
             Write-ConsoleLog $LogPath ""
@@ -504,13 +470,13 @@ try {
     if ($otherDrives.Count -gt 0) {
         Write-ConsoleLog $LogPath "Other Drives (not included in totals):"
         foreach ($drive in $otherDrives) {
-            $cap = if ($drive.Size -gt 0) { Format-Size $drive.Size } else { 'N/A' }
+            $cap = if ($drive.Size -gt 0) { Format-Size $drive.Size -Style Binary } else { 'N/A' }
             Write-ConsoleLog $LogPath "  Drive $($drive.DeviceID)"
-            Write-Field 'Type'        (Get-DriveTypeText $drive.DriveType)
-            Write-Field 'File System' (Get-Value $drive.FileSystem)
-            Write-Field 'Capacity'    $cap
+            Write-Field 'Type'        (Get-DriveTypeText $drive.DriveType) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'File System' (Get-Value $drive.FileSystem) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Capacity'    $cap -Indent 4 -LabelWidth 26 -LogFile $LogPath
             if ($drive.DriveType -eq 4 -and $drive.ProviderName) {
-                Write-Field 'Path' $drive.ProviderName
+                Write-Field 'Path' $drive.ProviderName -Indent 4 -LabelWidth 26 -LogFile $LogPath
             }
             Write-ConsoleLog $LogPath ""
         }
@@ -532,10 +498,10 @@ try {
             $mode = Get-ControllerModeText "$($c.Name) $($c.Caption)"
             if ($mode -eq 'RAID') { $raidControllers += $c.Name }
             Write-ConsoleLog $LogPath "  Controller #${i}:"
-            Write-Field 'Name'         (Get-Value $c.Name)
-            Write-Field 'Manufacturer' (Get-Value $c.Manufacturer)
-            Write-Field 'Mode'         $mode
-            Write-Field 'Status'       (Get-Value $c.Status)
+            Write-Field 'Name'         (Get-Value $c.Name) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Manufacturer' (Get-Value $c.Manufacturer) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Mode'         $mode -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Status'       (Get-Value $c.Status) -Indent 4 -LabelWidth 26 -LogFile $LogPath
             Write-ConsoleLog $LogPath ""
             $i++
         }
@@ -548,7 +514,7 @@ try {
 }
 
 Write-ConsoleLog $LogPath "Storage Settings:"
-Write-Field 'TRIM (DisableDeleteNotify)' $trimText 2
+Write-Field 'TRIM (DisableDeleteNotify)' $trimText 2 -LabelWidth 26 -LogFile $LogPath
 Write-ConsoleLog $LogPath ""
 
 #  Storage Spaces and RAID
@@ -558,14 +524,14 @@ try {
     if ($pools.Count -gt 0) {
         foreach ($pool in $pools) {
             Write-ConsoleLog $LogPath "  Pool: $($pool.FriendlyName)"
-            Write-Field 'Health Status'      (Get-Value $pool.HealthStatus)
-            Write-Field 'Operational Status' ((@($pool.OperationalStatus) | ForEach-Object { "$_" }) -join ', ')
-            Write-Field 'Read-Only'          (Get-YesNo $pool.IsReadOnly)
-            Write-Field 'Size'               (Format-Size $pool.Size)
-            Write-Field 'Allocated'          (Format-Size $pool.AllocatedSize)
+            Write-Field 'Health Status'      (Get-Value $pool.HealthStatus) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Operational Status' ((@($pool.OperationalStatus) | ForEach-Object { "$_" }) -join ', ') -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Read-Only'          (Get-YesNo $pool.IsReadOnly) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Size'               (Format-Size $pool.Size -Style Binary) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Allocated'          (Format-Size $pool.AllocatedSize -Style Binary) -Indent 4 -LabelWidth 26 -LogFile $LogPath
             try {
                 $members = @(Get-PhysicalDisk -StoragePool $pool -ErrorAction Stop | ForEach-Object { $_.FriendlyName })
-                Write-Field 'Member Disks' $(if ($members.Count -gt 0) { $members -join ', ' } else { 'N/A' })
+                Write-Field 'Member Disks' $(if ($members.Count -gt 0) { $members -join ', ' } else { 'N/A' }) -Indent 4 -LabelWidth 26 -LogFile $LogPath
             } catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
             Write-ConsoleLog $LogPath ""
         }
@@ -584,13 +550,13 @@ try {
     if ($vdisks.Count -gt 0) {
         foreach ($vd in $vdisks) {
             Write-ConsoleLog $LogPath "  Virtual Disk: $($vd.FriendlyName)"
-            Write-Field 'Resiliency (RAID)'  (Get-Value $vd.ResiliencySettingName)
-            Write-Field 'Data Copies'        (Get-Value $vd.NumberOfDataCopies)
-            Write-Field 'Provisioning'       (Get-Value $vd.ProvisioningType)
-            Write-Field 'Health Status'      (Get-Value $vd.HealthStatus)
-            Write-Field 'Operational Status' ((@($vd.OperationalStatus) | ForEach-Object { "$_" }) -join ', ')
-            Write-Field 'Size'               (Format-Size $vd.Size)
-            Write-Field 'Footprint on Pool'  (Format-Size $vd.FootprintOnPool)
+            Write-Field 'Resiliency (RAID)'  (Get-Value $vd.ResiliencySettingName) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Data Copies'        (Get-Value $vd.NumberOfDataCopies) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Provisioning'       (Get-Value $vd.ProvisioningType) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Health Status'      (Get-Value $vd.HealthStatus) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Operational Status' ((@($vd.OperationalStatus) | ForEach-Object { "$_" }) -join ', ') -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Size'               (Format-Size $vd.Size -Style Binary) -Indent 4 -LabelWidth 26 -LogFile $LogPath
+            Write-Field 'Footprint on Pool'  (Format-Size $vd.FootprintOnPool -Style Binary) -Indent 4 -LabelWidth 26 -LogFile $LogPath
             Write-ConsoleLog $LogPath ""
         }
     } else {

@@ -5,28 +5,6 @@ param (
 
 . (Join-Path $PSScriptRoot '..\Common\Init.ps1')
 
-# Formatted line (label: value) with uniform indentation
-function Write-Field {
-    param ([string]$Label, $Value, [int]$Indent = 2)
-    Write-ConsoleLog $LogPath ((' ' * $Indent) + ("${Label}:").PadRight(28) + " $Value")
-}
-
-# Clean placeholder values written by some vendors in BIOS
-function Convert-CleanString {
-    param ($Value)
-    $t = "$Value".Trim()
-    if ($t -eq '') { return $null }
-    if ($t -match '^(To Be Filled By O\.E\.M\.|Default string|None|N/A|Not Applicable|Not Specified|System Serial Number|System Product Name|System manufacturer|System Version|System SKUNumber|Asset Tag|Unknown|Undefined|0+)$') { return $null }
-    return $t
-}
-
-function Get-OrNA {
-    param ($Value)
-    $c = Convert-CleanString $Value
-    if ($null -eq $c) { return 'N/A' }
-    return $c
-}
-
 # Chassis type per SMBIOS
 function Get-ChassisText {
     param ($Codes)
@@ -108,31 +86,31 @@ try { $cpu = Get-CimInstance Win32_Processor -ErrorAction Stop | Select-Object -
 #  System identity
 Write-ConsoleLog $LogPath "System Identity:"
 if ($cs) {
-    Write-Field 'Manufacturer'    (Get-OrNA $cs.Manufacturer)
-    Write-Field 'Model'           (Get-OrNA $cs.Model)
-    Write-Field 'Family'          (Get-OrNA $cs.SystemFamily)
-    Write-Field 'SKU Number'      (Get-OrNA $cs.SystemSKUNumber)
+    Write-Field 'Manufacturer'    (Get-Value $cs.Manufacturer -CleanPreset Motherboard)  -LabelWidth 28 -LogFile $LogPath
+    Write-Field 'Model'           (Get-Value $cs.Model -CleanPreset Motherboard)  -LabelWidth 28 -LogFile $LogPath
+    Write-Field 'Family'          (Get-Value $cs.SystemFamily -CleanPreset Motherboard)  -LabelWidth 28 -LogFile $LogPath
+    Write-Field 'SKU Number'      (Get-Value $cs.SystemSKUNumber -CleanPreset Motherboard)  -LabelWidth 28 -LogFile $LogPath
 } else {
     Write-ConsoleLog $LogPath "  No computer system information found."
 }
 if ($csp) {
-    Write-Field 'Version'         (Get-OrNA $csp.Version)
-    Write-Field 'System Serial'   (Get-OrNA $csp.IdentifyingNumber)
-    Write-Field 'UUID'            (Get-OrNA $csp.UUID)
+    Write-Field 'Version'         (Get-Value $csp.Version -CleanPreset Motherboard)  -LabelWidth 28 -LogFile $LogPath
+    Write-Field 'System Serial'   (Get-Value $csp.IdentifyingNumber -CleanPreset Motherboard)  -LabelWidth 28 -LogFile $LogPath
+    Write-Field 'UUID'            (Get-Value $csp.UUID -CleanPreset Motherboard)  -LabelWidth 28 -LogFile $LogPath
 }
 if ($enc) {
-    Write-Field 'Chassis Type'    (Get-ChassisText $enc.ChassisTypes)
-    Write-Field 'Asset Tag'       (Get-OrNA $enc.SMBIOSAssetTag)
+    Write-Field 'Chassis Type'    (Get-ChassisText $enc.ChassisTypes)  -LabelWidth 28 -LogFile $LogPath
+    Write-Field 'Asset Tag'       (Get-Value $enc.SMBIOSAssetTag -CleanPreset Motherboard)  -LabelWidth 28 -LogFile $LogPath
 }
 
 #  Motherboard
 Write-ConsoleLog $LogPath ""
 Write-ConsoleLog $LogPath "Motherboard Information:"
 if ($board) {
-    Write-Field 'Manufacturer'    (Get-OrNA $board.Manufacturer)
-    Write-Field 'Product/Model'   (Get-OrNA $board.Product)
-    Write-Field 'Version'         (Get-OrNA $board.Version)
-    Write-Field 'Board Serial'    (Get-OrNA $board.SerialNumber)
+    Write-Field 'Manufacturer'    (Get-Value $board.Manufacturer -CleanPreset Motherboard)  -LabelWidth 28 -LogFile $LogPath
+    Write-Field 'Product/Model'   (Get-Value $board.Product -CleanPreset Motherboard)  -LabelWidth 28 -LogFile $LogPath
+    Write-Field 'Version'         (Get-Value $board.Version -CleanPreset Motherboard)  -LabelWidth 28 -LogFile $LogPath
+    Write-Field 'Board Serial'    (Get-Value $board.SerialNumber -CleanPreset Motherboard)  -LabelWidth 28 -LogFile $LogPath
 
     # Semi-static logical properties are combined into one line (only enabled ones)
     $flags = @()
@@ -141,7 +119,7 @@ if ($board) {
     if ($board.Removable)             { $flags += 'Removable' }
     if ($board.Replaceable)           { $flags += 'Replaceable' }
     if ($board.RequiresDaughterBoard) { $flags += 'Requires Daughter Board' }
-    Write-Field 'Board Properties' $(if ($flags.Count -gt 0) { $flags -join ', ' } else { '-' })
+    Write-Field 'Board Properties' $(if ($flags.Count -gt 0) { $flags -join ', ' } else { '-' })  -LabelWidth 28 -LogFile $LogPath
 } else {
     Write-ConsoleLog $LogPath "  No motherboard information found."
 }
@@ -151,38 +129,38 @@ Write-ConsoleLog $LogPath ""
 Write-ConsoleLog $LogPath "Firmware/BIOS Information:"
 $firmwareType = Get-FirmwareType
 $secureBoot   = Get-SecureBootStatus $firmwareType
-Write-Field 'Firmware Type' $firmwareType
-Write-Field 'Secure Boot'   $secureBoot
+Write-Field 'Firmware Type' $firmwareType  -LabelWidth 28 -LogFile $LogPath
+Write-Field 'Secure Boot'   $secureBoot  -LabelWidth 28 -LogFile $LogPath
 
 if ($bios) {
-    Write-Field 'BIOS Manufacturer' (Get-OrNA $bios.Manufacturer)
-    Write-Field 'BIOS Name'         (Get-OrNA $bios.Name)
+    Write-Field 'BIOS Manufacturer' (Get-Value $bios.Manufacturer -CleanPreset Motherboard)  -LabelWidth 28 -LogFile $LogPath
+    Write-Field 'BIOS Name'         (Get-Value $bios.Name -CleanPreset Motherboard)  -LabelWidth 28 -LogFile $LogPath
 
     # SMBIOSBIOSVersion is the version as shown in the BIOS screen, and may differ from Version
-    $smbiosBiosVer = Get-OrNA $bios.SMBIOSBIOSVersion
-    $biosVer       = Get-OrNA $bios.Version
-    Write-Field 'BIOS Version' $smbiosBiosVer
+    $smbiosBiosVer = Get-Value $bios.SMBIOSBIOSVersion -CleanPreset Motherboard
+    $biosVer       = Get-Value $bios.Version -CleanPreset Motherboard
+    Write-Field 'BIOS Version' $smbiosBiosVer  -LabelWidth 28 -LogFile $LogPath
     if ($biosVer -ne 'N/A' -and $biosVer -ne $smbiosBiosVer) {
-        Write-Field 'BIOS Version (WMI)' $biosVer
+        Write-Field 'BIOS Version (WMI)' $biosVer  -LabelWidth 28 -LogFile $LogPath
     }
 
     $date = if ($bios.ReleaseDate -is [datetime]) { $bios.ReleaseDate.ToString('yyyy-MM-dd') } else { 'N/A' }
-    Write-Field 'BIOS Release Date' $date
+    Write-Field 'BIOS Release Date' $date  -LabelWidth 28 -LogFile $LogPath
 
     # BIOS serial number is shown only if it differs from the system serial
-    $biosSerial = Convert-CleanString $bios.SerialNumber
-    $sysSerial  = if ($csp) { Convert-CleanString $csp.IdentifyingNumber } else { $null }
+    $biosSerial = Convert-CleanString $bios.SerialNumber -Preset Motherboard
+    $sysSerial  = if ($csp) { Convert-CleanString $csp.IdentifyingNumber -Preset Motherboard } else { $null }
     if ($biosSerial -and $biosSerial -ne $sysSerial) {
-        Write-Field 'BIOS Serial' $biosSerial
+        Write-Field 'BIOS Serial' $biosSerial  -LabelWidth 28 -LogFile $LogPath
     }
 
     if ($null -ne $bios.SMBIOSMajorVersion) {
-        Write-Field 'SMBIOS Version' "$($bios.SMBIOSMajorVersion).$($bios.SMBIOSMinorVersion)"
+        Write-Field 'SMBIOS Version' "$($bios.SMBIOSMajorVersion).$($bios.SMBIOSMinorVersion)"  -LabelWidth 28 -LogFile $LogPath
     }
 
     # Embedded controller version (255 means not supported)
     if ($null -ne $bios.EmbeddedControllerMajorVersion -and $bios.EmbeddedControllerMajorVersion -ne 255) {
-        Write-Field 'Embedded Controller' "$($bios.EmbeddedControllerMajorVersion).$($bios.EmbeddedControllerMinorVersion)"
+        Write-Field 'Embedded Controller' "$($bios.EmbeddedControllerMajorVersion).$($bios.EmbeddedControllerMinorVersion)"  -LabelWidth 28 -LogFile $LogPath
     }
 } else {
     Write-ConsoleLog $LogPath "  No BIOS information found."
@@ -193,10 +171,10 @@ Write-ConsoleLog $LogPath ""
 Write-ConsoleLog $LogPath "Platform Readiness:"
 
 if ($cpu) {
-    Write-Field 'Virtualization (firmware)' $(if ($cpu.VirtualizationFirmwareEnabled) { 'Enabled' } else { 'Disabled / not reported' })
+    Write-Field 'Virtualization (firmware)' $(if ($cpu.VirtualizationFirmwareEnabled) { 'Enabled' } else { 'Disabled / not reported' })  -LabelWidth 28 -LogFile $LogPath
 }
 if ($cs -and $null -ne $cs.HypervisorPresent) {
-    Write-Field 'Hypervisor Active' $(if ($cs.HypervisorPresent) { 'Yes' } else { 'No' })
+    Write-Field 'Hypervisor Active' $(if ($cs.HypervisorPresent) { 'Yes' } else { 'No' })  -LabelWidth 28 -LogFile $LogPath
 }
 
 # TPM
@@ -208,4 +186,4 @@ try {
         $tpmText = "Present, spec $spec"
     }
 } catch { Write-Verbose "Non-fatal error ignored: $($_.Exception.Message)" }
-Write-Field 'TPM' $tpmText
+Write-Field 'TPM' $tpmText  -LabelWidth 28 -LogFile $LogPath

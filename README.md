@@ -33,15 +33,13 @@ strengthen privacy, and enhance security through a centralized command-line inte
 
 ## 🚀 Usage
 
-1. TURN OFF your antivirus protections (e.g. Windows Defender...)
-
-2. Clone the repository:
+1. Clone the repository:
 
 ```cmd
 git clone https://github.com/abderrahmane-707/WinTweaks.git
 ```
 
-3. Open PowerShell as Administrator in the project folder and run:
+2. Open PowerShell as Administrator in the project folder and run:
 
 ```powershell
 # Run the script, bypassing the execution policy for this process only
@@ -49,32 +47,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Tweak.ps1
 ```
 
 Or simply run `Run.bat`
-
----
-
-## 📁 Project Structure
-
-```text
-WinTweaks/
-├── 📜 Tweak.ps1
-├── 📜 Run.bat
-└── 📂 Files/
-    ├── 📂 Common/
-    ├── 📂 Customization/
-    ├── 📂 Network/
-    ├── 📂 Other/
-    ├── 📂 Packages/
-    ├── 📂 Performance/
-    ├── 📂 Security/
-    ├── 📂 System/
-    └── 📂 Tools/
-```
-
----
-
-## 🗂️ Logs and Backups
-
-Logs, exports and backups are stored in `%ProgramData%\WinTweaks`.
 
 ---
 
