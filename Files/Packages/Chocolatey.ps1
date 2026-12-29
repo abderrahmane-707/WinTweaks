@@ -35,6 +35,59 @@ function Invoke-Choco {
     return $proc.ExitCode
 }
 
+function Read-NewLogText {
+    # Return only the text appended to the log after the given byte position
+    param([string]$Path, [long]$Offset)
+    if (-not (Test-Path -LiteralPath $Path)) { return '' }
+    $stream = [IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite')
+    try {
+        # A smaller file means the log was rotated, so read it from the start
+        if ($stream.Length -ge $Offset) { $null = $stream.Seek($Offset, 'Begin') }
+        return [IO.StreamReader]::new($stream).ReadToEnd()
+    }
+    finally { $stream.Dispose() }
+}
+
+function Invoke-ChocoWithRetry {
+    # Run one package at a time so a checksum failure can be traced to its package
+    param(
+        [Parameter(Mandatory)][ValidateSet('install', 'upgrade', 'uninstall')][string]$Command,
+        [Parameter(Mandatory)][string[]]$Name
+    )
+    $root = if ($env:ChocolateyInstall) { $env:ChocolateyInstall } else { Join-Path $env:ProgramData 'chocolatey' }
+    $log  = Join-Path $root 'logs\chocolatey.log'
+    # 1641 and 3010 mean success with a reboot; 1605 and 1614 mean already uninstalled
+    $okCodes = @(0, 1641, 3010)
+    if ($Command -eq 'uninstall') { $okCodes += 1605, 1614 }
+    $succeeded = [System.Collections.Generic.List[string]]::new()
+    $failed    = [System.Collections.Generic.List[string]]::new()
+
+    foreach ($package in $Name) {
+        $offset = if (Test-Path -LiteralPath $log) { (Get-Item -LiteralPath $log).Length } else { 0 }
+        $code = Invoke-Choco -Arguments @($Command, $package, '-y')
+        if ($code -notin $okCodes -and
+            (Read-NewLogText -Path $log -Offset $offset) -match "Checksum for .+ did not meet") {
+            Write-Host
+            Write-Host "Checksum mismatch for $package. The file may be outdated, corrupted or tampered with." -ForegroundColor Yellow
+            if (Read-YesNo "Retry $package with --ignorechecksum?") {
+                # --force makes choco run the failed package again
+                $code = Invoke-Choco -Arguments @($Command, $package, '--ignorechecksum', '--force', '-y')
+            }
+        }
+        if ($code -in $okCodes) { $succeeded.Add($package) }
+        else                    { $failed.Add("$package (exit code $code)") }
+    }
+
+    Write-Host
+    Write-Host ('-' * 80)
+    Write-Host "Succeeded: $($succeeded.Count)   Failed: $($failed.Count)"
+    foreach ($item in $succeeded) { Write-Host "    + $item" -ForegroundColor Green }
+    foreach ($item in $failed)    { Write-Host "    x $item" -ForegroundColor Red }
+    Write-Host ('-' * 80)
+    # Keep the failures on screen before the caller continues
+    if ($failed.Count -gt 0) { Wait-Key }
+}
+
 function Read-PackageList {
     param([Parameter(Mandatory)][string]$File)
     if (-not (Test-Path -LiteralPath $File)) {
@@ -85,6 +138,7 @@ function Show-PackageMenu {
     Write-Host
     Write-Host '   [U] Update Packages'
     Write-Host '   [R] Remove Packages'
+    Write-Host '   [M] More'
     Write-Host
     Write-Host (' ' * 14 + ('-' * 75))
     Write-Host
@@ -121,6 +175,34 @@ function Switch-PackageSelection {
     }
 }
 
+function Show-PackageTable {
+    # Numbered multi-select table: '*' marks the selected rows.
+    # Returns $true when [S] is pressed and $false when [0] is pressed.
+    param([Parameter(Mandatory)][object[]]$Items)
+    while ($true) {
+        Clear-Host
+        $number = 0
+        $Items | ForEach-Object {
+            $number++
+            $row = [ordered]@{ Sel = $(if ($_.Selected) { '*' } else { '' }); '#' = $number }
+            foreach ($key in $_.Columns.Keys) { $row[$key] = $_.Columns[$key] }
+            [pscustomobject]$row
+        } | Format-Table -AutoSize | Out-Host
+        Write-Host '[A] Select All   [D] Deselect All   [0] Back'
+        Write-Host ' '
+        $choice = "$(Read-Host '--> Select option(s) and press [S] to Start')".Trim()
+        switch ($choice) {
+            ''  { break }
+            '0' { return $false }
+            'S' { return $true }
+            # Protected rows are skipped by Select All but can still be picked by number
+            'A' { foreach ($item in $Items) { $item.Selected = -not $item.Protected } }
+            'D' { foreach ($item in $Items) { $item.Selected = $false } }
+            default { Switch-PackageSelection -Packages $Items -InputText $choice }
+        }
+    }
+}
+
 function Install-SelectedPackages {
     param([Parameter(Mandatory)][object[]]$Packages)
     $ids = @($Packages | Where-Object { $_.Selected } | ForEach-Object { $_.Id })
@@ -141,7 +223,7 @@ function Install-SelectedPackages {
         return $false
     }
     Write-Host
-    $null = Invoke-Choco -Arguments (@('install') + $ids + @('--ignorechecksum', '-y'))
+    Invoke-ChocoWithRetry -Command install -Name $ids
     return $true
 }
 
@@ -149,66 +231,108 @@ function Invoke-PackageAction {
     param([Parameter(Mandatory)][ValidateSet('Update', 'Remove')][string]$Mode)
     Clear-Host
     if ($Mode -eq 'Update') {
-        Write-Host 'Checking for available updates:'
+        Write-Host 'Checking for available updates...'
         $listArgs = @('outdated', '-r')
         $progress = 'Updating'
     }
     else {
-        Write-Host 'Installed packages:'
+        Write-Host 'Loading installed packages...'
         $listArgs = @('list', '-r')
         $progress = 'Removing'
     }
-    Write-Host
     $r = Invoke-Native -FilePath 'choco.exe' -Arguments $listArgs
+
+    # Build one table row per "name|version[|latest]" line
     $entries = @($r.Output -split "\r?\n" | Where-Object { $_ -match '\|' } | ForEach-Object {
-            $f = $_ -split '\|'
-            [pscustomobject]@{ Name = $f[0].Trim(); Current = $f[1]; Available = if ($f.Count -gt 2) { $f[2] } else { '' } }
+            $f    = $_ -split '\|'
+            $name = $f[0].Trim()
+            if ($Mode -eq 'Update') {
+                $columns = [ordered]@{ Name = $name; Installed = $f[1]; Latest = $f[2] }
+            }
+            else {
+                $columns = [ordered]@{ Name = $name; Version = $f[1] }
+            }
+            [pscustomobject]@{
+                Name      = $name
+                Columns   = $columns
+                Selected  = $false
+                # Keep Chocolatey itself out of "Select All" when removing
+                Protected = ($Mode -eq 'Remove' -and $name -match 'chocolatey')
+            }
         })
     if ($entries.Count -eq 0) {
-        Write-Host 'Nothing found'
+        if ($Mode -eq 'Update') { Write-Host 'Everything is up to date.' -ForegroundColor Green }
+        else                    { Write-Host 'No installed packages found' }
         Wait-Key
         return $false
     }
-    foreach ($e in $entries) {
-        if ($Mode -eq 'Update') { Write-Host ('{0}  {1} -> {2}' -f $e.Name, $e.Current, $e.Available) }
-        else                    { Write-Host ('{0} {1}' -f $e.Name, $e.Current) }
-    }
-    Write-Host
-    Write-Host ('-' * 80)
-    Write-Host "Type ALL to $progress everything"
-    Write-Host 'Or type the exact name(s) as shown above, separated by spaces'
-    Write-Host 'Type 0 to go back'
-    Write-Host ('-' * 80)
-    $choice = (Read-Host '-->').Trim()
-    if (-not $choice -or $choice -eq '0') { return $false }
-    if ($choice -eq 'ALL') {
-        $targets = @($entries | ForEach-Object { $_.Name })
-        if ($Mode -eq 'Remove') { $targets = @($targets | Where-Object { $_ -notmatch 'chocolatey' }) }
-    }
-    else {
-        $targets = [System.Collections.Generic.List[string]]::new()
-        foreach ($typed in @($choice -split '[,\s]+' | Where-Object { $_ })) {
-            $known = $entries | Where-Object { $_.Name -eq $typed } | Select-Object -First 1
-            if (-not $known) { Write-Host "Unknown package: $typed" -ForegroundColor Yellow; continue }
-            if (-not $targets.Contains($known.Name)) { $targets.Add($known.Name) }
-        }
-        $targets = @($targets)
-    }
+
+    if (-not (Show-PackageTable -Items $entries)) { return $false }
+
+    $targets = @($entries | Where-Object { $_.Selected } | ForEach-Object { $_.Name })
     if ($targets.Count -eq 0) {
         Write-Host
-        Write-Host 'No valid packages selected'
+        Write-Host 'No packages selected'
         Wait-Key
         return $false
     }
     Write-Host
-    Write-Host "$progress the following packages:"
+    Write-Host "${progress}:" -ForegroundColor Yellow
     foreach ($t in $targets) { Write-Host "    - $t" }
     Write-Host
     if (-not (Read-YesNo 'Do you want to continue?')) { return $false }
     Write-Host
-    if ($Mode -eq 'Update') { $chocoArgs = @('upgrade') + $targets + @('--ignorechecksum', '-y') }
-    else                    { $chocoArgs = @('uninstall') + $targets + @('-y') }
-    $null = Invoke-Choco -Arguments $chocoArgs
+    if ($Mode -eq 'Update') { Invoke-ChocoWithRetry -Command upgrade -Name $targets }
+    else                    { Invoke-ChocoWithRetry -Command uninstall -Name $targets }
+    return $true
+}
+
+function Search-Package {
+    Clear-Host
+    while ($true) {
+        $term = "$(Read-Host '--> Search for a package (0 to go back)')".Trim()
+        if (-not $term -or $term -eq '0') { return $false }
+        # Allow only package-name characters, so the input cannot be read as a choco option
+        if ($term -match '^[A-Za-z0-9][A-Za-z0-9._+-]*$') { break }
+        Write-Host 'Use one word: letters, digits, dot, dash, underscore or plus' -ForegroundColor Yellow
+    }
+
+    Write-Host 'Searching...'
+    # Show the 50 most popular matches
+    $searchArgs = @('search', $term, '--order-by-popularity', '--page=0', '--page-size=50', '-r')
+    $r = Invoke-Native -FilePath 'choco.exe' -Arguments $searchArgs
+    $entries = @($r.Output -split "\r?\n" | Where-Object { $_ -match '\|' } | ForEach-Object {
+            $f    = $_ -split '\|'
+            $name = $f[0].Trim()
+            [pscustomobject]@{
+                Name      = $name
+                Columns   = [ordered]@{ Name = $name; Version = $f[1] }
+                Selected  = $false
+                Protected = $false
+            }
+        })
+    if ($entries.Count -eq 0) {
+        Write-Host 'No packages found'
+        Wait-Key
+        return $false
+    }
+
+    if (-not (Show-PackageTable -Items $entries)) { return $false }
+
+    $targets = @($entries | Where-Object { $_.Selected } | ForEach-Object { $_.Name })
+    if ($targets.Count -eq 0) {
+        Write-Host
+        Write-Host 'No packages selected'
+        Wait-Key
+        return $false
+    }
+    Write-Host
+    Write-Host 'Installing:' -ForegroundColor Yellow
+    foreach ($t in $targets) { Write-Host "    - $t" }
+    Write-Host
+    if (-not (Read-YesNo 'Do you want to continue?')) { return $false }
+    Write-Host
+    Invoke-ChocoWithRetry -Command install -Name $targets
     return $true
 }
 
@@ -236,6 +360,7 @@ function Invoke-ChocolateyMenu {
             'D' { foreach ($p in $packages) { $p.Selected = $false } }
             'U' { if (Invoke-PackageAction -Mode Update) { Complete-Operation } }
             'R' { if (Invoke-PackageAction -Mode Remove) { Complete-Operation } }
+            'M' { if (Search-Package) { Complete-Operation } }
             default { Switch-PackageSelection -Packages $packages -InputText $choice }
         }
     }
